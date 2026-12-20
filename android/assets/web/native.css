@@ -1,0 +1,32 @@
+/* additions for the native app */
+#phoneDot{margin-top:auto;display:grid;place-items:center;gap:4px;font-size:12px;color:var(--mute)}
+#phoneDot i{width:14px;height:14px;border-radius:50%;background:#3a444c}
+#phoneDot.on i{background:#4cc2ff;box-shadow:0 0 0 5px #4cc2ff33}
+.npRow{display:flex;gap:14px;align-items:center}
+.npText{flex:1}
+.thumb{width:84px;height:84px;flex:none;border-radius:14px;background:linear-gradient(140deg,#1b4a63,#0f2533 60%,#2a1a18) center/cover}
+#npTile .npTitle{margin-top:2px}
+
+#music{gap:14px}
+#art{width:44%;flex:none;padding:0;overflow:hidden;display:grid;place-items:center;color:#ffffff40;background:linear-gradient(140deg,#1b4a63,#0f2533 60%,#2a1a18) center/cover}
+#art svg{width:30%;height:30%}
+#art.has svg{display:none}
+#player{flex:1;width:auto;display:flex;flex-direction:column;text-align:left;align-items:stretch}
+.npTitle.big{font-size:34px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.bar.wide{height:6px;margin-top:auto}
+#howto{background:var(--tile2);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px}
+#howto ol{margin:6px 0 0;padding-left:20px;color:var(--mute)}
+#music.live #howto{display:none}
+#music.live .bar.wide{margin-top:auto}
+
+#settings{gap:14px}
+#settings .form{max-width:none;flex:1}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.stat span{color:var(--mute)}
+.stat b{text-align:right}
+.form h3{font:600 20px 'Barlow Semi Condensed';margin:16px 0 4px}
+.steps{padding-left:20px;margin:8px 0;font-size:15px}
+.steps li{margin-bottom:8px}
+code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere;user-select:text}
+.carDot{width:26px;height:26px;border-radius:50%;background:#4cc2ff;border:3px solid #fff;box-shadow:0 0 0 8px #4cc2ff40;display:grid;place-items:center}
+.carDot svg{width:14px;height:14px;fill:#fff;stroke:none}
