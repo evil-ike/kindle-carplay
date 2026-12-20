@@ -29,6 +29,7 @@ function show(v, dir) {
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.view === hv));
   document.querySelectorAll('#dots i').forEach(d => d.classList.toggle('on', d.dataset.v === hv));
   if (v === 'day') paintCal(0);
+  if (v === 'home') setTimeout(fitClock, 0);
   S.view = v; save();
   if (v === 'maps') { initMap(); setTimeout(() => map && map.invalidateSize(), 60); }
 }
@@ -172,6 +173,15 @@ Flip.prototype.set = function (v) {
   this.el.classList.remove('go'); void this.el.offsetWidth; this.el.classList.add('go');
 };
 const fH = new Flip($('fH')), fM = new Flip($('fM'));
+function fitClock() { // make the flip cards fill the clock tile
+  const t = $('clockTile'); if (!t.clientWidth) return;
+  const cw = (t.clientWidth - 40 - 12) / 2;
+  const ch = Math.max(120, Math.min(300, t.clientHeight - 40 - $('dateLine').offsetHeight - $('weather').offsetHeight - 30));
+  t.style.setProperty('--ch', ch + 'px');
+  t.style.setProperty('--fs', Math.round(Math.min(ch * 0.98, cw * 0.86)) + 'px');
+}
+addEventListener('resize', fitClock);
+if (document.fonts) document.fonts.ready.then(fitClock);
 /* ---------- clock ---------- */
 function tick() {
   const d = new Date();
@@ -184,7 +194,7 @@ function tick() {
   $('dDate').textContent = d.toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
   const doy = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 0)) / 864e5);
   $('dYear').textContent = `Day ${doy} of ${d.getFullYear()}`;
-  if (factKey !== ymd(d)) loadFact();
+  if (factsReady && factKey !== ymd(d)) loadFact();
 }
 tick(); setInterval(tick, 1000);
 
@@ -225,20 +235,43 @@ function paintHome() {
   const k = j.daily.time.indexOf(ymd(new Date())), di = k < 0 ? 0 : k;
   $('wxTemp').textContent = Math.round(j.current.temperature_2m) + '°';
   $('wxIcon').innerHTML = wxIcon(j.current.weather_code, j.current.is_day !== 0);
-  $('wxDesc').textContent = `${WX[j.current.weather_code] || ''} · ${S.city ? S.city.name : ''}`;
+  $('wxDesc').textContent = WX[j.current.weather_code] || '';
   const hm = t => new Date(t).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
   const rise = j.daily.sunrise[di], set = j.daily.sunset[di];
   if (!rise || !set) return;
   const len = (new Date(set) - new Date(rise)) / 6e4;
   const sunUp = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-width="2"><path d="M3 18h18" stroke="#8e9ba5"/><path d="M7 18a5 5 0 0 1 10 0" stroke="#ffc93c"/><path d="M12 9V4m0 0l-2.5 2.5M12 4l2.5 2.5" stroke="#ffc93c"/></svg>';
   const sunDn = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-width="2"><path d="M3 18h18" stroke="#8e9ba5"/><path d="M7 18a5 5 0 0 1 10 0" stroke="#ff8a4c"/><path d="M12 4v5m0 0l-2.5-2.5M12 9l2.5-2.5" stroke="#ff8a4c"/></svg>';
-  $('wxSun').innerHTML = `<div>${sunUp}<span><small>Sunrise</small>${hm(rise)}</span></div><div>${sunDn}<span><small>Sunset</small>${hm(set)}</span></div><div><span><small>Daylight</small>${Math.floor(len / 60)}h ${Math.round(len % 60)}m</span></div>`;
+  setTimeout(fitClock, 0);
+  $('wxSun').innerHTML = `<div title="Sunrise">${sunUp}${hm(rise)}</div><div title="Sunset">${sunDn}${hm(set)}</div>`;
 }
 try { wxData = JSON.parse(localStorage.getItem('dash.wxData')); paintHome(); } catch (e) {}
 loadWeather(); setInterval(loadWeather, 20 * 60 * 1000);
 
-/* ---------- fun fact about today: Wikipedia "on this day", with offline facts as backup ---------- */
-var factKey = ''; // var: tick() runs before this line
+/* ---------- rotating card: on this day, trivia and fun facts (changes every 2 minutes, tap for the next) ---------- */
+var factKey = '', factsReady = false; // var: tick() runs before this line
+const FACTS = [
+  'Octopuses have three hearts and blue blood.', 'Bananas are berries, but strawberries are not.',
+  'A day on Venus is longer than its year: it spins once every 243 Earth days but circles the Sun in 225.',
+  'Sharks are older than trees. They were around more than 50 million years before the first forests.',
+  'The Eiffel Tower grows about 15 cm (6 in) taller in summer as the iron expands in the heat.',
+  'Wombats make cube-shaped poop.', 'Sound travels about four times faster through water than through air.',
+  'The first song beamed from Mars was "Reach for the Stars" by will.i.am, in 2012.',
+  'A group of flamingos is called a flamboyance.', 'The shortest war on record, between Britain and Zanzibar in 1896, lasted about 38 minutes.',
+  'Sunlight takes about 8 minutes and 20 seconds to reach Earth.', 'The first car radios went on sale in 1930, made by the company that became Motorola.',
+  'The world\'s first traffic light went up in London in 1868. It ran on gas.', 'The first iPod (2001) promised "1,000 songs in your pocket."',
+  'Columbia Records introduced the vinyl LP in 1948.', 'There are more possible games of chess than atoms in the observable universe.',
+  'Saturn is less dense than water. In a big enough bathtub, it would float.', 'A bolt of lightning is about five times hotter than the surface of the Sun.',
+  'Koalas can sleep up to 22 hours a day.', 'The Great Wall of China can\'t be seen from the Moon with the naked eye.',
+  'Butterflies taste with their feet.', 'The dot over a lowercase i or j is called a tittle.', 'Mount Everest grows a few millimeters taller every year.',
+  '"Rhythms" is the longest common English word without the vowels a, e, i, o or u.', 'An average puffy cumulus cloud weighs around 500 tonnes.',
+  'Google\'s original name was BackRub.', 'The first thing ever sold on eBay was a broken laser pointer.', 'Antarctica is the largest desert on Earth.',
+  'Cats can\'t taste sweetness.', 'Pluto hasn\'t finished a single orbit since it was discovered in 1930. One lap takes 248 years.',
+  'That new-car smell comes from chemicals given off by the plastics, glues and fabrics inside.', 'Honey never really spoils. Pots thousands of years old have been found still edible.'
+];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+const deHtml = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+let fPool = {otd: [], trivia: [], fact: shuffle(FACTS.slice())}, fTurn = 0, fCur = null, fTimer = null;
 function offlineFact(d) {
   const y = d.getFullYear(), day = new Date(y, d.getMonth(), d.getDate());
   const south = S.city && S.city.lat < 0;
@@ -252,26 +285,71 @@ function offlineFact(d) {
     if (n === 1) return `Tomorrow is ${name}: ${what}.`;
     if (n > 1 && n <= 5) return `${n} days until ${name}: ${what}.`;
   }
-  const left = Math.round((new Date(y + 1, 0, 1) - day) / 864e5) - 1;
-  return left === 0 ? `Last day of ${y}. Happy New Year's Eve!` : `Only ${left} days left in ${y}, so ${Math.round((1 - left / (y % 4 ? 365 : 366)) * 100)}% of the year is done.`;
+  return '';
 }
-async function loadFact() {
-  const d = new Date(), key = ymd(d); factKey = key;
-  let c = null; try { c = JSON.parse(localStorage.getItem('dash.fact')); } catch (e) {}
-  const put = (head, text) => { $('factHead').textContent = head; $('factText').textContent = text; };
-  if (c && c.key === key) { put(c.head, c.text); return; }
-  put('Today', offlineFact(d));
+function showFact(it) {
+  fCur = it;
+  const card = $('fact'); card.classList.add('fade');
+  setTimeout(() => {
+    $('factHead').textContent = it.head; $('factText').textContent = it.text;
+    const o = $('factOpts'); o.classList.remove('shown');
+    o.innerHTML = it.opts ? it.opts.map(x => `<span class="${x === it.answer ? 'ans' : ''}">${esc(x)}</span>`).join('') : '';
+    card.classList.remove('fade');
+  }, it.first ? 0 : 400);
+}
+function revealTrivia() {
+  if (!fCur || !fCur.opts || fCur.shown) return false;
+  fCur.shown = true; $('factHead').textContent = 'Trivia · answer';
+  const o = $('factOpts'); o.classList.add('shown'); o.querySelectorAll('.ans').forEach(x => x.classList.add('right'));
+  return true;
+}
+function nextFact(first) {
+  const order = ['otd', 'trivia', 'fact', 'otd', 'fact', 'trivia'];
+  for (let n = 0; n < order.length; n++) {
+    const kind = order[fTurn++ % order.length], list = fPool[kind];
+    if (kind === 'fact' && !list.length) fPool.fact = shuffle(FACTS.slice());
+    if (kind === 'trivia' && list.length < 3) loadTrivia();
+    const it = fPool[kind].shift();
+    if (it) { showFact(typeof it === 'string' ? {head: 'Did you know?', text: it, first} : Object.assign({first}, it)); return; }
+  }
+}
+function factLoop() {
+  clearTimeout(fTimer);
+  fTimer = setTimeout(() => { if (revealTrivia()) fTimer = setTimeout(() => { nextFact(); factLoop(); }, 20000); else { nextFact(); factLoop(); } }, 120000);
+}
+$('fact').onclick = e => { e.stopPropagation(); if (!revealTrivia()) nextFact(); factLoop(); };
+async function loadTrivia() {
+  if (loadTrivia.busy) return; loadTrivia.busy = true;
   try {
-    const mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
-    const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`);
-    const ev = ((await r.json()).selected || []).filter(e => e.text && e.year && e.text.length >= 30 && e.text.length <= 170);
-    if (!ev.length) return;
-    const pick = ev[(d.getFullYear() + d.getDate() * 7) % ev.length];
-    const f = {key, head: `On this day in ${pick.year}`, text: pick.text};
-    localStorage.setItem('dash.fact', JSON.stringify(f));
-    if (factKey === key) put(f.head, f.text);
-  } catch (e) { setTimeout(() => { if (factKey === key) factKey = ''; }, 10 * 60 * 1000); } // try again in 10 min
+    const r = await (await fetch('https://opentdb.com/api.php?amount=30&type=multiple')).json();
+    (r.results || []).filter(q => q.difficulty !== 'hard' && q.question.length < 150).forEach(q => {
+      const answer = deHtml(q.correct_answer);
+      fPool.trivia.push({head: 'Trivia · ' + deHtml(q.category).replace(/^(Entertainment|Science): /, ''), text: deHtml(q.question), answer,
+        opts: shuffle([answer].concat(q.incorrect_answers.map(deHtml)))});
+    });
+  } catch (e) {}
+  setTimeout(() => { loadTrivia.busy = false; }, 60000); // don't hammer it if it's down
 }
+async function loadFact() { // once a day: today's "on this day" list
+  const d = new Date(), key = ymd(d); factKey = key;
+  const sol = offlineFact(d);
+  fPool.otd = sol ? [{head: 'Today', text: sol}] : [];
+  let list = null; try { const c = JSON.parse(localStorage.getItem('dash.otd')); if (c && c.key === key) list = c.list; } catch (e) {}
+  if (!list) {
+    try {
+      const mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
+      const j = await (await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${mm}/${dd}`)).json();
+      const ok = e => e.text && e.year && e.text.length >= 30 && e.text.length <= 170;
+      list = (j.selected || []).concat(j.events || []).filter(ok).slice(0, 25).map(e => ({head: `On this day in ${e.year}`, text: e.text}))
+        .concat((j.births || []).filter(e => e.text && e.year && e.pages && e.pages.length).slice(0, 12).map(e => ({head: `Born on this day in ${e.year}`, text: e.text})));
+      localStorage.setItem('dash.otd', JSON.stringify({key, list}));
+    } catch (e) { list = []; setTimeout(() => { if (factKey === key) factKey = ''; }, 10 * 60 * 1000); }
+  }
+  fPool.otd = fPool.otd.concat(shuffle(list.slice()));
+  if (!fCur) { nextFact(true); factLoop(); }
+}
+loadTrivia();
+factsReady = true; loadFact();
 
 $('citySave').onclick = async () => {
   const q = $('cityQ').value.trim(); if (!q) return;
@@ -305,17 +383,15 @@ document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
 });
 function paintIcons() { document.querySelectorAll('.ip').forEach(i => i.innerHTML = st.playing ? PAUSE : PLAY); }
 const ago = ms => ms < 0 ? 'never' : ms < 5000 ? 'just now' : ms < 60000 ? Math.round(ms / 1000) + ' s ago' : Math.round(ms / 60000) + ' min ago';
-let scrubbing = false, scrubAt = 0, bootSynced = false;
+let bootSynced = false;
 $('optBoot').onchange = () => fetch('/api/pref?boot=' + ($('optBoot').checked ? 1 : 0)).catch(() => {});
-$('mSeek').addEventListener('input', () => {
-  scrubbing = true; $('tCur').textContent = fmt($('mSeek').value / 1000 * st.dur);
-  $('mSeek').style.setProperty('--p', $('mSeek').value / 10 + '%');
-});
-$('mSeek').addEventListener('change', () => {
-  const sec = $('mSeek').value / 1000 * st.dur;
-  fetch('/api/seek?ms=' + Math.round(sec * 1000)).catch(() => {});
-  st.pos = sec; stAt = Date.now(); scrubbing = false; scrubAt = Date.now(); lastNow = -1;
-});
+function paintProg() {
+  const pos = Math.min(st.dur || 0, st.pos + (st.playing ? (Date.now() - stAt) / 1000 : 0));
+  const p = st.dur > 0 ? Math.min(1, pos / st.dur) : 0;
+  $('mProg').style.width = $('homeProg').style.width = (p * 100) + '%';
+  $('tCur').textContent = fmt(pos);
+}
+setInterval(paintProg, 500);
 function autoCity() { // no city set: use where the phone is
   if (st.lat && st.locAge >= 0 && (!S.city || S.city.auto)) {
     const far = !S.city || Math.abs(S.city.lat - st.lat) + Math.abs(S.city.lon - st.lon) > 0.25;
@@ -348,10 +424,7 @@ async function poll() {
   const src = st.connected ? 'Playing from ' + (st.device || 'iPhone') : 'Not connected';
   $('mSrc').textContent = src; $('homeSrc').textContent = st.connected ? src : 'Now playing';
   const p = st.dur > 0 ? Math.min(1, st.pos / st.dur) : 0;
-  $('homeProg').style.width = (p * 100) + '%';
-  if (!scrubbing && Date.now() - scrubAt > 2500) { $('mSeek').value = p * 1000; $('tCur').textContent = fmt(st.pos); }
-  $('mSeek').disabled = !(st.dur > 0 && st.canControl);
-  $('mSeek').style.setProperty('--p', $('mSeek').value / 10 + '%');
+  paintProg();
   $('tDur').textContent = fmt(st.dur);
   paintIcons();
   if (st.artVer !== artVer) {

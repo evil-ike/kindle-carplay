@@ -259,3 +259,49 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #lyrAdj button{width:40px;height:36px;border-radius:9px;background:var(--tile2);font:600 22px Barlow;color:var(--ink)}
 #lyrAdj span{font:600 13px Barlow;color:var(--mute);min-width:62px;text-align:center}
 #wxNow.nocity #wxTemp,#wxNow.nocity #wxIcon{display:none}
+
+/* ---------- v1.7: big flip clock that matches the app ---------- */
+#clockTile{background:var(--tile);border:0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+#bigTime{margin:0;width:100%;font:500 var(--fs,170px)/1 Oswald,'Barlow Semi Condensed',sans-serif}
+#flipCase{display:flex;width:100%;gap:12px;padding:0;background:none;box-shadow:none;border-radius:0}
+.card{width:auto;flex:1;height:var(--ch,210px);border-radius:16px;perspective:900px;color:var(--ink);box-shadow:0 8px 18px #0006}
+.card .half,.card .flap{background:linear-gradient(#2a353e,#232d35)}
+.card .top,.card .ftop{border-radius:16px 16px 0 0}
+.card .bot,.card .fbot{border-radius:0 0 16px 16px;background:linear-gradient(#1f282f,#1a2228)}
+.card span{text-shadow:none}
+.card::after{height:3px;top:calc(50% - 1.5px);background:var(--tile);box-shadow:none}
+.card::before{left:-5px;right:-5px;top:calc(50% - 9px);height:18px;background:linear-gradient(90deg,#3a4650 0,#3a4650 6px,transparent 6px,transparent calc(100% - 6px),#3a4650 calc(100% - 6px));border-radius:3px}
+#ampm{font:600 15px Oswald;letter-spacing:.12em;color:var(--acc);left:14px;bottom:12px}
+#dateLine{display:flex;align-items:baseline;gap:14px;margin-top:2px}
+#dWeekday{font:italic 500 34px/1 Fraunces,Georgia,serif;color:var(--ink)}
+#dDate{font:600 20px 'Barlow Semi Condensed';letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:0}
+#dYear{margin-left:auto;font:500 14px Barlow;color:var(--mute)}
+#weather{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;gap:10px}
+#wxRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#wxNow{gap:10px;min-width:0}
+#wxNow .wx{width:46px;height:46px}
+#wxTemp{font:500 42px/1 Oswald,sans-serif}
+#wxDesc{font:500 16px Barlow;color:#cfd8df}
+#wxSun{flex-wrap:nowrap;gap:6px}
+#wxSun div{padding:6px 10px;font-size:15px;gap:6px}
+#wxSun svg{width:22px;height:22px}
+#fact{cursor:pointer;height:112px;overflow:hidden;transition:opacity .4s;box-sizing:border-box}
+#fact.fade{opacity:0}
+#factText{-webkit-line-clamp:2}
+#factOpts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#factOpts:empty{display:none}
+#factOpts span{font:600 13px Barlow;background:#ffffff10;border-radius:8px;padding:4px 9px;color:#cfd8df}
+#factOpts span.right{background:#3ddc84;color:#06240f}
+#factOpts.shown span:not(.right){opacity:.45}
+/* music page: no scrubbing, bigger buttons */
+#mBar{margin:24px 0 8px}
+#player .ctrls{gap:16px}
+#player .ctl{width:84px;height:84px}
+#player .ctl svg{width:36px;height:36px}
+#player .ctl.big{width:108px;height:108px}
+#player .ctl.big svg{width:46px;height:46px}
+#player .ctl.sm{width:56px;height:56px}
+#player .ctl.sm svg{width:26px;height:26px}
+.card #ampm{position:absolute;display:block;height:auto;top:auto;right:auto;left:14px;bottom:12px;line-height:1}
+#wxDesc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wxSun div{white-space:nowrap;padding:8px 12px;font-size:16px}
