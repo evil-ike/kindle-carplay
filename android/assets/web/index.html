@@ -31,11 +31,14 @@
   <!-- HOME -->
   <section id="home" class="view on">
     <div id="clockTile" class="tile">
-      <div id="bigTime"><div id="flipCase"><div class="card" id="fH"><span id="ampm"></span></div><div class="card" id="fM"></div></div></div>
-      <div id="bigDate">&nbsp;</div>
+      <div id="clockRow">
+        <div id="bigTime"><div id="flipCase"><div class="card" id="fH"><span id="ampm"></span></div><div class="card" id="fM"></div></div></div>
+        <div id="dateBox"><div id="dWeekday">&nbsp;</div><div id="dDate">&nbsp;</div><div id="dYear">&nbsp;</div></div>
+      </div>
       <div id="weather">
         <div id="wxNow"><span id="wxIcon"></span><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
-        <div id="wxDays"></div>
+        <div id="wxSun"></div>
+        <div id="fact"><div class="tileLabel" id="factHead">Today</div><p id="factText">&nbsp;</p></div>
       </div>
     </div>
     <div id="sideTiles">
@@ -68,7 +71,7 @@
     <div id="art" class="tile"><div id="lyrics" hidden></div><div id="list" hidden></div><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
     <div id="player" class="tile">
       <div class="topRow"><div class="tileLabel" id="mSrc">Not connected</div></div>
-      <div id="tabs"><button data-p="art">Art</button><button data-p="lyrics">Lyrics</button><button data-p="playlists">Playlists</button><button data-p="queue">Queue</button></div>
+      <div id="tabs"><button data-p="art">Art</button><button data-p="lyrics">Lyrics</button><button data-p="playlists">Playlists</button></div>
       <div class="npTitle big" id="mTitle">Nothing playing</div>
       <div class="npArtist" id="mArtist">&nbsp;</div>
       <div class="npArtist" id="mAlbum">&nbsp;</div>

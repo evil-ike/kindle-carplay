@@ -37,14 +37,15 @@ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dat
 document.querySelectorAll('#dots i').forEach(d => d.onclick = () => show(d.dataset.v, VIEWS.indexOf(d.dataset.v) - VIEWS.indexOf(S.view)));
 $('navTile').onclick = () => { show('maps', 1); if (!route) setTimeout(() => $('placeQ').focus(), 100); };
 $('clockTile').onclick = () => show('day', 1);
+$('npTile').onclick = e => { if (!e.target.closest('button')) show('music', 1); };
 $('setBtn').onclick = () => openSheet(!$('settings').classList.contains('open'));
 
-/* swipe left/right between screens; pull down from the top for settings */
+/* swipe left/right between screens (settings open from the Settings button) */
 let tch = null;
 document.addEventListener('touchstart', e => {
   const t = e.touches[0], tg = e.target;
   if (e.touches.length > 1 || $('settings').classList.contains('open') && !tg.closest('#grab')) { tch = null; return; }
-  tch = {x: t.clientX, y: t.clientY, top: t.clientY < 40 || !!tg.closest('#grab'),
+  tch = {x: t.clientX, y: t.clientY, top: !!tg.closest('#grab'),
     // the map pans with a finger, so on Maps only swipes that start at the edge change screens
     cal: !!tg.closest('#calTile'),
     side: !tg.closest('input[type=range], #lyrics, #songs, #wxHours, .leaflet-container') || t.clientX - 88 < 36 || innerWidth - t.clientX < 36};
@@ -179,7 +180,11 @@ function tick() {
   fH.set(S.h24 ? String(h).padStart(2, '0') : String(h)); fM.set(m);
   $('ampm').textContent = ap;
   $('railTime').textContent = `${h}:${m}`;
-  $('bigDate').textContent = d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});
+  $('dWeekday').textContent = d.toLocaleDateString(undefined, {weekday: 'long'});
+  $('dDate').textContent = d.toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
+  const doy = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  $('dYear').textContent = `Day ${doy} of ${d.getFullYear()}`;
+  if (factKey !== ymd(d)) loadFact();
 }
 tick(); setInterval(tick, 1000);
 
@@ -209,20 +214,63 @@ async function loadWeather() {
     const j = await r.json();
     wxData = j; try { localStorage.setItem('dash.wxData', JSON.stringify(j)); } catch (e) {}
     paintWx(); if (S.view === 'day') paintCal(0);
-    $('wxTemp').textContent = Math.round(j.current.temperature_2m) + '°';
-    $('wxIcon').innerHTML = wxIcon(j.current.weather_code, j.current.is_day !== 0);
-    $('wxDesc').textContent = `${WX[j.current.weather_code] || ''} · ${S.city.name}`;
-    $('wxDays').innerHTML = j.daily.time.slice(1, 4).map((t, i) => {
-      const day = new Date(t + 'T12:00').toLocaleDateString(undefined, {weekday:'short'});
-      return `<div>${wxIcon(j.daily.weather_code[i+1], true)}<span>${esc(day)}</span><b>${Math.round(j.daily.temperature_2m_max[i+1])}° / ${Math.round(j.daily.temperature_2m_min[i+1])}°</b>${esc(WX[j.daily.weather_code[i+1]] || '')}</div>`;
-    }).join('');
-    localStorage.setItem('dash.wx', $('weather').innerHTML);
+    paintHome();
   } catch (e) {
-    const c = localStorage.getItem('dash.wx'); if (c) $('weather').innerHTML = c;
-    try { wxData = wxData || JSON.parse(localStorage.getItem('dash.wxData')); paintWx(); } catch (e2) {}
+    try { wxData = wxData || JSON.parse(localStorage.getItem('dash.wxData')); paintWx(); paintHome(); } catch (e2) {}
   }
 }
+function paintHome() {
+  const j = wxData; if (!j || !j.current) return;
+  const k = j.daily.time.indexOf(ymd(new Date())), di = k < 0 ? 0 : k;
+  $('wxTemp').textContent = Math.round(j.current.temperature_2m) + '°';
+  $('wxIcon').innerHTML = wxIcon(j.current.weather_code, j.current.is_day !== 0);
+  $('wxDesc').textContent = `${WX[j.current.weather_code] || ''} · ${S.city ? S.city.name : ''}`;
+  const hm = t => new Date(t).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  const rise = j.daily.sunrise[di], set = j.daily.sunset[di];
+  if (!rise || !set) return;
+  const len = (new Date(set) - new Date(rise)) / 6e4;
+  const sunUp = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-width="2"><path d="M3 18h18" stroke="#8e9ba5"/><path d="M7 18a5 5 0 0 1 10 0" stroke="#ffc93c"/><path d="M12 9V4m0 0l-2.5 2.5M12 4l2.5 2.5" stroke="#ffc93c"/></svg>';
+  const sunDn = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-width="2"><path d="M3 18h18" stroke="#8e9ba5"/><path d="M7 18a5 5 0 0 1 10 0" stroke="#ff8a4c"/><path d="M12 4v5m0 0l-2.5-2.5M12 9l2.5-2.5" stroke="#ff8a4c"/></svg>';
+  $('wxSun').innerHTML = `<div>${sunUp}<span><small>Sunrise</small>${hm(rise)}</span></div><div>${sunDn}<span><small>Sunset</small>${hm(set)}</span></div><div><span><small>Daylight</small>${Math.floor(len / 60)}h ${Math.round(len % 60)}m</span></div>`;
+}
+try { wxData = JSON.parse(localStorage.getItem('dash.wxData')); paintHome(); } catch (e) {}
 loadWeather(); setInterval(loadWeather, 20 * 60 * 1000);
+
+/* ---------- fun fact about today: Wikipedia "on this day", with offline facts as backup ---------- */
+var factKey = ''; // var: tick() runs before this line
+function offlineFact(d) {
+  const y = d.getFullYear(), day = new Date(y, d.getMonth(), d.getDate());
+  const south = S.city && S.city.lat < 0;
+  const marks = [[2, 20, south ? 'the autumn equinox' : 'the spring equinox', 'day and night are almost exactly the same length'],
+    [5, 21, south ? 'the winter solstice' : 'the summer solstice', south ? 'the shortest day of the year' : 'the longest day of the year'],
+    [8, 22, south ? 'the spring equinox' : 'the autumn equinox', 'day and night are almost exactly the same length'],
+    [11, 21, south ? 'the summer solstice' : 'the winter solstice', south ? 'the longest day of the year' : 'the shortest day of the year']];
+  for (const [mo, dd, name, what] of marks) {
+    const n = Math.round((new Date(y, mo, dd) - day) / 864e5);
+    if (n === 0) return `Today is ${name}: ${what}.`;
+    if (n === 1) return `Tomorrow is ${name}: ${what}.`;
+    if (n > 1 && n <= 5) return `${n} days until ${name}: ${what}.`;
+  }
+  const left = Math.round((new Date(y + 1, 0, 1) - day) / 864e5) - 1;
+  return left === 0 ? `Last day of ${y}. Happy New Year's Eve!` : `Only ${left} days left in ${y}, so ${Math.round((1 - left / (y % 4 ? 365 : 366)) * 100)}% of the year is done.`;
+}
+async function loadFact() {
+  const d = new Date(), key = ymd(d); factKey = key;
+  let c = null; try { c = JSON.parse(localStorage.getItem('dash.fact')); } catch (e) {}
+  const put = (head, text) => { $('factHead').textContent = head; $('factText').textContent = text; };
+  if (c && c.key === key) { put(c.head, c.text); return; }
+  put('Today', offlineFact(d));
+  try {
+    const mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
+    const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`);
+    const ev = ((await r.json()).selected || []).filter(e => e.text && e.year && e.text.length >= 30 && e.text.length <= 170);
+    if (!ev.length) return;
+    const pick = ev[(d.getFullYear() + d.getDate() * 7) % ev.length];
+    const f = {key, head: `On this day in ${pick.year}`, text: pick.text};
+    localStorage.setItem('dash.fact', JSON.stringify(f));
+    if (factKey === key) put(f.head, f.text);
+  } catch (e) { setTimeout(() => { if (factKey === key) factKey = ''; }, 10 * 60 * 1000); } // try again in 10 min
+}
 
 $('citySave').onclick = async () => {
   const q = $('cityQ').value.trim(); if (!q) return;
@@ -500,7 +548,7 @@ function guideStep(acc) {
 
 /* ---------- lyrics (LRCLIB, free, no account) ---------- */
 let lyr = {key: ''}, stAt = Date.now(), lastNow = -1;
-let panel = ['art','lyrics','playlists','queue'].includes(S.panel) ? S.panel : (S.lyrics ? 'lyrics' : 'art');
+let panel = ['art','lyrics','playlists'].includes(S.panel) ? S.panel : (S.lyrics ? 'lyrics' : 'art');
 let lyrOn = panel === 'lyrics';
 const LYR_DELAY = 1.0; // the tablet plays about a second behind the phone
 function parseLrc(t) {

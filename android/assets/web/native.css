@@ -1,3 +1,14 @@
+@font-face{font-family:'Barlow';font-style:normal;font-weight:400;src:url(fonts/Barlow-400.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;src:url(fonts/Barlow-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:600;src:url(fonts/Barlow-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:700;src:url(fonts/Barlow-700.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:500;src:url(fonts/BarlowSemiCondensed-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:600;src:url(fonts/BarlowSemiCondensed-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:700;src:url(fonts/BarlowSemiCondensed-700.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:italic;font-weight:500;src:url(fonts/Fraunces-It-500.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:italic;font-weight:600;src:url(fonts/Fraunces-It-500.woff2) format('woff2')}
+@font-face{font-family:'Oswald';font-style:normal;font-weight:500;src:url(fonts/Oswald-500.woff2) format('woff2')}
+@font-face{font-family:'Oswald';font-style:normal;font-weight:600;src:url(fonts/Oswald-500.woff2) format('woff2')}
 /* additions for the native app */
 #phoneDot{margin-top:auto;display:grid;place-items:center;gap:4px;font-size:12px;color:var(--mute)}
 #phoneDot i{width:14px;height:14px;border-radius:50%;background:#3a444c}
@@ -64,8 +75,6 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #lyrics .msg{color:var(--mute);font:500 18px Barlow;text-align:center}
 
 /* ---------- v1.3 look ---------- */
-@font-face{font-family:Seg7;src:url(fonts/DSEG7Classic-BoldItalic.woff2) format('woff2')}
-@font-face{font-family:Seg14;src:url(fonts/DSEG14Classic-BoldItalic.woff2) format('woff2')}
 :root{--vfd:#5ef0ff}
 #clockTile{background:radial-gradient(120% 90% at 30% 25%,#122a33 0,#0c1418 60%,#0a1013 100%);border:1px solid #1a2a31}
 #bigTime,#bigDate{position:relative;display:inline-block;align-self:flex-start;line-height:1}
@@ -216,3 +225,29 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 @keyframes flipB{0%{transform:rotateX(90deg);filter:brightness(1.5)}100%{transform:rotateX(0);filter:brightness(1)}}
 #ampm{position:absolute;left:.09em;bottom:.1em;z-index:5;font:700 17px Barlow;letter-spacing:.06em;color:#f2f0ea;margin:0}
 #bigDate{margin-top:18px}
+
+/* ---------- v1.5: home clock tile with character ---------- */
+#clockTile{display:flex;flex-direction:column;gap:14px}
+#clockRow{display:flex;align-items:center;gap:22px}
+#bigTime{margin:0;font:500 142px/1 Oswald,'Barlow Semi Condensed',sans-serif;flex-shrink:0}
+#flipCase{gap:.05em;padding:.07em;border-radius:.13em}
+.card{width:.9em;height:1.2em;border-radius:.06em}
+.card span{letter-spacing:0;padding-bottom:.02em}
+#ampm{font:500 15px Oswald;letter-spacing:.12em;left:.08em;bottom:.07em;color:#c9c4b8}
+#dateBox{min-width:0;line-height:1.1}
+#dWeekday{font:italic 500 46px/1.05 Fraunces,Georgia,serif;color:#f4e7cb;letter-spacing:-.01em}
+#dDate{font:600 21px 'Barlow Semi Condensed';letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin-top:8px}
+#dYear{font:500 14px Barlow;color:var(--mute);margin-top:6px;letter-spacing:.03em}
+#weather{margin-top:auto;border-top:1px solid #ffffff12;padding-top:14px;display:flex;flex-direction:column;gap:12px}
+#wxNow{display:flex;align-items:center;gap:12px}
+#wxNow .wx{width:56px;height:56px}
+#wxTemp{font:500 50px/1 Oswald,sans-serif}
+#wxDesc{font:500 18px Barlow;color:#cfd8df}
+#wxSun{display:flex;gap:8px;flex-wrap:wrap}
+#wxSun div{display:flex;align-items:center;gap:8px;background:var(--tile2);border-radius:12px;padding:7px 12px;font:600 16px Barlow}
+#wxSun small{color:var(--mute);font:500 12px Barlow;text-transform:uppercase;letter-spacing:.05em;display:block}
+#wxSun svg{width:26px;height:26px;flex-shrink:0}
+#fact{background:linear-gradient(135deg,#1e2a33,#172027);border-radius:14px;padding:10px 14px;border-left:3px solid #ffc93c}
+#fact .tileLabel{color:#ffc93c;margin:0 0 3px}
+#factText{margin:0;font:500 16px/1.35 Barlow;color:#dfe6eb;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#npTile{cursor:pointer}
