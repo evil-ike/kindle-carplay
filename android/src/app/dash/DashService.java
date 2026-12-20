@@ -122,6 +122,7 @@ public class DashService extends Service {
         web.prefs = new Runnable() { public void run() { prefs.edit().putBoolean("bootStart", hub.bootStart).apply(); } };
         hotspotSsid = sp.getString("hotspotSsid", "");
         main.postDelayed(rejoin, 10000);
+        hub.relink = relink; main.postDelayed(remoteWatch, 10000);
 
         raop = new Raop(hw, new TrackOut(), new Raop.Listener() {
             public void onClient(String ip, String dacpId, String ar, String name) {
@@ -228,9 +229,13 @@ public class DashService extends Service {
             public void onServiceFound(NsdServiceInfo s) {
                 if (!want.equalsIgnoreCase(s.getServiceName())) return;
                 nsd.resolveService(s, new NsdManager.ResolveListener() {
-                    public void onResolveFailed(NsdServiceInfo s2, int e) { Log.w(TAG, "remote resolve failed " + e); }
+                    public void onResolveFailed(NsdServiceInfo s2, int e) {
+                        Log.w(TAG, "remote resolve failed " + e);
+                        main.postDelayed(new Runnable() { public void run() { if (hub.connected && hub.dacpPort <= 0) findRemote(dacpId); } }, 1500);
+                    }
                     public void onServiceResolved(NsdServiceInfo s2) {
                         hub.dacpHost = s2.getHost() != null ? s2.getHost().getHostAddress() : hub.phoneIp;
+                        if (hub.dacpPort != s2.getPort()) hub.log("Remote port " + s2.getPort());
                         hub.dacpPort = s2.getPort();
                         hub.log("Play/pause/skip linked to the phone");
                     }
@@ -239,6 +244,20 @@ public class DashService extends Service {
         };
         nsd.discoverServices("_dacp._tcp", NsdManager.PROTOCOL_DNS_SD, dacpDisc);
     }
+    private long lastRelink;
+    /** Called when a button press fails or the port is unknown: search again (at most every 3 s). */
+    private final Runnable relink = new Runnable() { public void run() {
+        main.post(new Runnable() { public void run() {
+            long now = System.currentTimeMillis();
+            if (now - lastRelink < 3000 || hub.dacpId == null || !hub.connected) return;
+            lastRelink = now; findRemote(hub.dacpId);
+        } });
+    } };
+    /** While connected without a working remote port, keep looking every 10 s. */
+    private final Runnable remoteWatch = new Runnable() { public void run() {
+        if (hub.connected && hub.dacpPort <= 0) relink.run();
+        main.postDelayed(this, 10000);
+    } };
     private void stopDacp() {
         if (dacpDisc != null && nsd != null) { try { nsd.stopServiceDiscovery(dacpDisc); } catch (Exception e) {} }
         dacpDisc = null;
@@ -285,7 +304,7 @@ public class DashService extends Service {
     @Override public void onDestroy() {
         running = false;
         try { unregisterReceiver(netRx); } catch (Exception e) {}
-        main.removeCallbacks(netCheck); main.removeCallbacks(rejoin);
+        main.removeCallbacks(netCheck); main.removeCallbacks(rejoin); main.removeCallbacks(remoteWatch); hub.relink = null;
         unadvertise();
         stopDacp();
         if (raop != null) raop.stop();

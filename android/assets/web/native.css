@@ -312,3 +312,13 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #colon{flex:0 0 22px;display:flex;flex-direction:column;align-items:center;gap:calc(var(--ch,210px) * .22)}
 #colon i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px #4cc2ff88}
 .card #ampm{left:10px;bottom:10px;font-size:13px}
+
+/* button feedback */
+.ctl{transition:transform .12s,background .2s}
+.ctl:active{transform:scale(.92)}
+.ctl.busy{box-shadow:0 0 0 3px #4cc2ff66}
+.ctl.fail{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:50;max-width:70vw;
+  background:#26323b;color:var(--ink);font:500 17px Barlow;padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px #000a;transition:.25s}
+#toast.on{opacity:1;transform:translate(-50%,0)}

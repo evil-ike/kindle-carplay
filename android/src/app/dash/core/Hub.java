@@ -139,17 +139,37 @@ public final class Hub {
     }
 
     /** Sends a remote-control command to the phone (DACP). cmd: playpause, nextitem, previtem, volumeup, volumedown */
-    public void control(final String cmd) {
-        final String host = dacpHost != null ? dacpHost : phoneIp;
-        final int port = dacpPort; final String ar = activeRemote;
-        if (host == null || port <= 0 || ar == null) return;
-        new Thread(new Runnable() { public void run() {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL("http://" + (host.contains(":") ? "[" + host + "]" : host) + ":" + port + "/ctrl-int/1/" + cmd).openConnection();
-                c.setRequestProperty("Active-Remote", ar);
-                c.setConnectTimeout(2000); c.setReadTimeout(2000);
-                c.getResponseCode(); c.disconnect();
-            } catch (Exception e) {}
-        } }).start();
+    public volatile Runnable relink; // set by the service: look for the phone's remote-control port again
+    public volatile String ctrlErr = "";
+
+    /** Sends a play/pause/skip/volume command to the iPhone. Returns "" when it worked, otherwise why not. */
+    public synchronized String control(String cmd) {
+        String ar = activeRemote;
+        if (!connected || ar == null) return "nophone";
+        if (dacpPort <= 0) { Runnable r = relink; if (r != null) r.run(); return "finding"; }
+        // IPv4 address from the AirPlay connection first; the Bonjour address can be an IPv6 one that doesn't always work
+        String[] hosts = phoneIp != null && dacpHost != null && !dacpHost.equals(phoneIp) ? new String[]{phoneIp, dacpHost}
+                : new String[]{phoneIp != null ? phoneIp : dacpHost};
+        String why = "noanswer";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            for (String host : hosts) {
+                if (host == null) continue;
+                try {
+                    String h = host.contains(":") ? "[" + host.replace("%", "%25") + "]" : host;
+                    HttpURLConnection c = (HttpURLConnection) new URL("http://" + h + ":" + dacpPort + "/ctrl-int/1/" + cmd).openConnection();
+                    c.setRequestProperty("Active-Remote", ar);
+                    c.setUseCaches(false);
+                    c.setConnectTimeout(1500); c.setReadTimeout(2500);
+                    int code = c.getResponseCode(); c.disconnect();
+                    if (code >= 200 && code < 300) { ctrlErr = ""; return ""; }
+                    why = code == 403 ? "refused" : "http" + code;
+                } catch (Exception e) { /* keep the more useful reason if we already got one */ }
+            }
+            try { Thread.sleep(250); } catch (InterruptedException e) { break; }
+        }
+        ctrlErr = why;
+        log("iPhone didn't take the " + cmd + " button (" + why + "), relinking");
+        Runnable r = relink; if (r != null) r.run();
+        return why;
     }
 }

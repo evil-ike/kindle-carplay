@@ -380,10 +380,32 @@ if (S.city) $('cityQ').value = S.city.name;
 let lastLoc = null, lastLocAge = -1, artVer = -1, st = {};
 const PLAY = '<path d="M7 4l13 8-13 8z"/>', PAUSE = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
 const fmt = t => isFinite(t) && t > 0 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
-document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
-  fetch('/api/control?cmd=' + b.dataset.cmd).catch(() => {});
-  if (b.dataset.cmd === 'playpause' && st.canControl) { st.playing = !st.playing; paintIcons(); }
+let toastT = null;
+function toast(msg) {
+  let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3500);
+}
+const CTRL_MSG = {
+  nophone: 'Start music on your iPhone first, then the buttons can control it.',
+  finding: 'Still linking the buttons to your iPhone. Try again in a few seconds.',
+  refused: 'Your iPhone turned that down. Pick Dash in AirPlay again to relink.',
+  noanswer: 'Your iPhone didn\u2019t answer. Relinking the buttons, so try again in a moment.'
+};
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
+  const cmd = b.dataset.cmd;
+  b.classList.add('busy');
+  const flip = cmd === 'playpause' && st.canControl;
+  if (flip) { st.playing = !st.playing; paintIcons(); holdIcon = Date.now(); }
+  let r = 'noanswer';
+  try { r = (await (await fetch('/api/control?cmd=' + cmd)).text()).trim(); } catch (e) {}
+  b.classList.remove('busy');
+  if (r !== 'OK') {
+    if (flip) { st.playing = !st.playing; paintIcons(); holdIcon = 0; }
+    b.classList.add('fail'); setTimeout(() => b.classList.remove('fail'), 600);
+    toast(CTRL_MSG[r] || CTRL_MSG.noanswer);
+  }
 });
+let holdIcon = 0; // keep the tapped play/pause icon for a moment while the phone catches up
 function paintIcons() { document.querySelectorAll('.ip').forEach(i => i.innerHTML = st.playing ? PAUSE : PLAY); }
 const ago = ms => ms < 0 ? 'never' : ms < 5000 ? 'just now' : ms < 60000 ? Math.round(ms / 1000) + ' s ago' : Math.round(ms / 60000) + ' min ago';
 let bootSynced = false;
@@ -402,7 +424,9 @@ function autoCity() { // no city set: use where the phone is
   }
 }
 async function poll() {
+  const keep = Date.now() - holdIcon < 2500 ? st.playing : null;
   try { st = await (await fetch('/api/state')).json(); stAt = Date.now(); } catch (e) { return; }
+  if (keep !== null && st.playing !== keep) st.playing = keep;
   autoCity();
   if (typeof loadLyrics === 'function' && st.title && (st.artist || '') + '|' + st.title !== lyr.key) { loadLyrics(); }
   else if (!st.title && lyr.key) { lyr = {key: ''}; paintLyrics(); }

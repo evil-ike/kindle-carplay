@@ -142,8 +142,8 @@ public final class WebServer {
                 send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
             } else if (path.equals("/api/control")) {
                 String c = q.get("cmd");
-                if (c != null && c.matches("playpause|nextitem|previtem|volumeup|volumedown|play|pause")) h.control(c);
-                send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
+                String res = c != null && c.matches("playpause|nextitem|previtem|volumeup|volumedown|play|pause") ? h.control(c) : "bad";
+                send(out, 200, "text/plain", (res.isEmpty() ? "OK" : res).getBytes("UTF-8"));
             } else {
                 if (path.equals("/")) path = "/index.html";
                 if (path.contains("..")) { send(out, 404, "text/plain", new byte[0]); return; }
