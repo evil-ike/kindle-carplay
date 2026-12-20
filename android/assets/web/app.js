@@ -155,39 +155,28 @@ function paintWx() {
   $('wxWeek').querySelectorAll('[data-d]').forEach(r => r.onclick = () => { calSel = r.dataset.d === dl.time[0] ? null : r.dataset.d; calM = new Date(r.dataset.d + 'T12:00'); calM.setDate(1); paintCal(0); paintWx(); });
 }
 
-/* ---------- clock: rolling number wheels ---------- */
-function Wheel(el, vals) {
-  this.vals = vals; this.n = vals.length; this.i = -1;
-  el.innerHTML = '<div class="strip">' + vals.concat(vals).map(v => `<span>${v}</span>`).join('') + '</div>';
-  this.s = el.firstChild;
-  this.s.addEventListener('transitionend', () => { if (this.i >= this.n) { this.i -= this.n; this.go(false); } });
+/* ---------- clock: retro flip cards ---------- */
+function Flip(el) {
+  el.insertAdjacentHTML('afterbegin', '<div class="half top"><span></span></div><div class="half bot"><span></span></div><div class="flap ftop"><span></span></div><div class="flap fbot"><span></span></div>');
+  const q = c => el.querySelector(c + ' span');
+  this.el = el; this.top = q('.top'); this.bot = q('.bot'); this.ftop = q('.ftop'); this.fbot = q('.fbot'); this.v = null;
+  el.querySelector('.fbot').addEventListener('animationend', () => { this.bot.textContent = this.v; el.classList.remove('go'); });
 }
-Wheel.prototype.go = function (anim) {
-  this.s.style.transition = anim ? '' : 'none';
-  this.s.style.setProperty('--i', this.i);
-  if (!anim) void this.s.offsetWidth;
+Flip.prototype.set = function (v) {
+  if (v === this.v) return;
+  const old = this.v; this.v = v;
+  if (old === null || document.hidden) { this.top.textContent = this.bot.textContent = this.ftop.textContent = this.fbot.textContent = v; return; }
+  this.top.textContent = v; this.bot.textContent = old;   // behind: new top, old bottom
+  this.ftop.textContent = old; this.fbot.textContent = v; // the falling flap: old top front, new bottom back
+  this.el.classList.remove('go'); void this.el.offsetWidth; this.el.classList.add('go');
 };
-Wheel.prototype.set = function (v) {
-  const k = this.vals.indexOf(v);
-  if (k < 0) return;
-  if (this.i < 0) { this.i = k; this.go(false); return; }
-  const base = this.i % this.n, steps = (k - base + this.n) % this.n;
-  if (!steps) return;
-  if (steps > 2) { this.i = k; this.go(false); return; } // big jump (settings change): no roll
-  this.i = base + steps; this.go(true);
-};
-let wH = null, wH24 = null;
-const wM1 = new Wheel($('wM1'), ['0','1','2','3','4','5']), wM2 = new Wheel($('wM2'), ['0','1','2','3','4','5','6','7','8','9']);
+const fH = new Flip($('fH')), fM = new Flip($('fM'));
 /* ---------- clock ---------- */
 function tick() {
   const d = new Date();
   let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'), ap = '';
   if (!S.h24) { ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; }
-  if (!wH || wH24 !== S.h24) {
-    wH24 = S.h24;
-    wH = new Wheel($('wH'), S.h24 ? Array.from({length: 24}, (_, k) => String(k).padStart(2, '0')) : ['12','1','2','3','4','5','6','7','8','9','10','11']);
-  }
-  wH.set(S.h24 ? String(h).padStart(2, '0') : String(h)); wM1.set(m[0]); wM2.set(m[1]);
+  fH.set(S.h24 ? String(h).padStart(2, '0') : String(h)); fM.set(m);
   $('ampm').textContent = ap;
   $('railTime').textContent = `${h}:${m}`;
   $('bigDate').textContent = d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});

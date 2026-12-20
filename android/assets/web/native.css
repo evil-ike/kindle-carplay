@@ -193,3 +193,26 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #wxWeek .bar{height:6px;border-radius:3px;background:#ffffff12;position:relative}
 #wxWeek .bar b{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4cc2ff,#ffc93c)}
 #wxWeek .lo{color:var(--mute);text-align:right}
+
+/* ---------- v1.4: flip clock (replaces the wheels) ---------- */
+#bigTime{display:block;margin:4px 0 0;font:700 clamp(120px,15vw,160px)/1 'Barlow Semi Condensed',sans-serif}
+#flipCase{display:inline-flex;gap:.07em;padding:.09em;border-radius:.16em;
+  background:linear-gradient(#141618,#08090a);box-shadow:inset 0 1px 0 #ffffff1c,inset 0 -2px 4px #000,0 14px 30px #000a,0 2px 0 #3a3f44}
+.card{position:relative;width:1.18em;height:1.16em;perspective:4em;border-radius:.07em;color:#f2f0ea;font-variant-numeric:tabular-nums}
+.card .half,.card .flap{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:linear-gradient(#2e3338,#212528)}
+.card .top,.card .ftop{top:0;border-radius:.07em .07em 0 0}
+.card .bot,.card .fbot{bottom:0;border-radius:0 0 .07em .07em;background:linear-gradient(#1d2023,#15171a)}
+.card span{position:absolute;left:0;right:0;height:200%;display:flex;align-items:center;justify-content:center;letter-spacing:-.02em;text-shadow:0 2px 3px #0008}
+.card .top span,.card .ftop span{top:0}
+.card .bot span,.card .fbot span{bottom:0}
+.card::after{content:'';position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#050607;z-index:3;box-shadow:0 1px 0 #ffffff12}
+.card::before{content:'';position:absolute;left:-.035em;right:-.035em;top:calc(50% - .05em);height:.1em;z-index:4;pointer-events:none;
+  background:linear-gradient(90deg,#3b4046 0,#3b4046 .045em,transparent .045em,transparent calc(100% - .045em),#3b4046 calc(100% - .045em));border-radius:.02em}
+.card .flap{display:none;z-index:2;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card.go .flap{display:block}
+.card.go .ftop{transform-origin:50% 100%;animation:flipA .26s ease-in forwards}
+.card.go .fbot{transform-origin:50% 0;transform:rotateX(90deg);animation:flipB .26s .26s ease-out forwards}
+@keyframes flipA{0%{transform:rotateX(0);filter:brightness(1)}100%{transform:rotateX(-90deg);filter:brightness(.55)}}
+@keyframes flipB{0%{transform:rotateX(90deg);filter:brightness(1.5)}100%{transform:rotateX(0);filter:brightness(1)}}
+#ampm{position:absolute;left:.09em;bottom:.1em;z-index:5;font:700 17px Barlow;letter-spacing:.06em;color:#f2f0ea;margin:0}
+#bigDate{margin-top:18px}
