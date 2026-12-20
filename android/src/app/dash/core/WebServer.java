@@ -108,6 +108,10 @@ public final class WebServer {
             } else if (path.equals("/api/art")) {
                 byte[] a = h.art;
                 if (a == null) send(out, 404, "text/plain", new byte[0]); else send(out, 200, h.artMime, a);
+            } else if (path.equals("/api/seek")) {
+                long ms = (long) num(q.get("ms"), -1);
+                if (ms >= 0) h.seek(ms);
+                send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
             } else if (path.equals("/api/control")) {
                 String c = q.get("cmd");
                 if (c != null && c.matches("playpause|nextitem|previtem|volumeup|volumedown|play|pause")) h.control(c);
@@ -134,6 +138,7 @@ public final class WebServer {
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".json")) return "application/json";
         if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";
     }
 

@@ -15,42 +15,107 @@ const save = () => { try { localStorage.setItem('dash.settings', JSON.stringify(
 
 /* ---------- views ---------- */
 let mapReady = false;
-function show(v) {
-  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === v));
+const VIEWS = ['home', 'music', 'maps'];
+function show(v, dir) {
+  if (v === 'settings') { openSheet(true); return; }
+  const cur = S.view;
+  document.querySelectorAll('.view').forEach(s => {
+    const on = s.id === v;
+    s.classList.toggle('on', on);
+    s.classList.remove('from-left', 'from-right');
+    if (on && dir && cur !== v) { void s.offsetWidth; s.classList.add(dir > 0 ? 'from-right' : 'from-left'); }
+  });
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  document.querySelectorAll('#dots i').forEach(d => d.classList.toggle('on', d.dataset.v === v));
   S.view = v; save();
-  if (v === 'maps') { initMap(); setTimeout(() => map && map.invalidateSize(), 50); }
+  if (v === 'maps') { initMap(); setTimeout(() => map && map.invalidateSize(), 60); }
 }
-document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.view));
-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
-$('navTile').onclick = () => { show('maps'); if (!route) setTimeout(() => $('placeQ').focus(), 100); };
+document.querySelectorAll('.nav[data-view]').forEach(b => b.onclick = () => show(b.dataset.view, VIEWS.indexOf(b.dataset.view) - VIEWS.indexOf(S.view)));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go, 1));
+document.querySelectorAll('#dots i').forEach(d => d.onclick = () => show(d.dataset.v, VIEWS.indexOf(d.dataset.v) - VIEWS.indexOf(S.view)));
+$('navTile').onclick = () => { show('maps', 1); if (!route) setTimeout(() => $('placeQ').focus(), 100); };
+$('setBtn').onclick = () => openSheet(!$('settings').classList.contains('open'));
 
-window.goHome = () => show('home');
+/* swipe left/right between screens; pull down from the top for settings */
+let tch = null;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0], tg = e.target;
+  if (e.touches.length > 1 || $('settings').classList.contains('open') && !tg.closest('#grab')) { tch = null; return; }
+  tch = {x: t.clientX, y: t.clientY, top: t.clientY < 40 || !!tg.closest('#grab'),
+    // the map pans with a finger, so on Maps only swipes that start at the edge change screens
+    side: !tg.closest('input[type=range], #lyrics, #songs, .leaflet-container') || t.clientX - 88 < 36 || innerWidth - t.clientX < 36};
+}, {passive: true});
+document.addEventListener('touchmove', e => {
+  if (!tch || !tch.top) return;
+  const dy = e.touches[0].clientY - tch.y, sh = $('settings');
+  if (!sh.classList.contains('open') && dy > 0) { sh.classList.add('drag'); sh.style.transform = `translateY(calc(-100% + ${Math.min(dy, innerHeight)}px))`; }
+  else if (sh.classList.contains('open') && dy < 0) { sh.classList.add('drag'); sh.style.transform = `translateY(${dy}px)`; }
+}, {passive: true});
+document.addEventListener('touchend', e => {
+  if (!tch) return;
+  const t = e.changedTouches[0], dx = t.clientX - tch.x, dy = t.clientY - tch.y, sh = $('settings');
+  if (sh.classList.contains('drag')) { sh.classList.remove('drag'); sh.style.transform = ''; openSheet(sh.classList.contains('open') ? dy > -70 : dy > 70); tch = null; return; }
+  if (tch.side && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+    const i = VIEWS.indexOf(S.view) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < VIEWS.length) show(VIEWS[i], dx < 0 ? 1 : -1);
+  }
+  tch = null;
+}, {passive: true});
+function openSheet(open) {
+  $('settings').classList.toggle('open', open); $('sheetBg').classList.toggle('open', open);
+  $('setBtn').classList.toggle('on', open);
+}
+$('sheetBg').onclick = () => openSheet(false);
+$('grab').onclick = () => openSheet(false);
+
+window.goHome = () => { if ($('settings').classList.contains('open')) openSheet(false); else show('home', -1); };
 
 /* ---------- clock ---------- */
 function tick() {
   const d = new Date();
   let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'), ap = '';
   if (!S.h24) { ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; }
-  $('bigTime').innerHTML = `${h}:${m}${ap ? `<small>${ap}</small>` : ''}`;
+  const hh = String(h).padStart(2, '!'); // "!" is a blank digit in the segment font
+  const colon = d.getSeconds() % 2 ? ' ' : ':';
+  $('litTime').textContent = hh + colon + m;
+  $('ghostTime').textContent = '88:88';
+  $('ampm').textContent = ap;
   $('railTime').textContent = `${h}:${m}`;
-  $('bigDate').textContent = d.toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
+  const dt = (d.toLocaleDateString('en-US', {weekday: 'short'}) + ' ' + d.toLocaleDateString('en-US', {month: 'short'}) + ' ' + String(d.getDate()).padStart(2, '!')).toUpperCase();
+  $('litDate').textContent = dt; $('ghostDate').textContent = dt.replace(/[^ ]/g, '~');
 }
 tick(); setInterval(tick, 1000);
 
 /* ---------- weather (Open-Meteo, no key) ---------- */
 const WX = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
+function wxIcon(code, day) {
+  const sun = '<circle cx="12" cy="12" r="4.5" fill="#ffc93c" stroke="none"/><g stroke="#ffc93c">' + [0,45,90,135,180,225,270,315].map(a => `<path transform="rotate(${a} 12 12)" d="M12 2.5v2.5"/>`).join('') + '</g>';
+  const moon = '<path d="M15.5 3.5a8 8 0 1 0 5 13.5A7 7 0 0 1 15.5 3.5z" fill="#e9e3c9" stroke="none"/>';
+  const cloud = (c, dx = 0, dy = 0) => `<path transform="translate(${dx} ${dy})" d="M7 19h10.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.3A3.4 3.4 0 0 0 7 19z" fill="${c}" stroke="none"/>`;
+  const drops = c => `<g stroke="${c}" stroke-width="2">` + [7, 11.5, 16].map(x => `<path d="M${x} 20.5l-1 2.5"/>`).join('') + '</g>';
+  const flakes = '<g fill="#fff" stroke="none">' + [7, 11.5, 16].map(x => `<circle cx="${x}" cy="21.5" r="1.3"/>`).join('') + '</g>';
+  let g;
+  if (code <= 1) g = day ? sun : moon;
+  else if (code === 2) g = `<g transform="translate(-3 -4) scale(.85)">${day ? sun : moon}</g>` + cloud('#cfd8df', 1, 1);
+  else if (code === 3) g = cloud('#8e9ba5', -2, -3) + cloud('#cfd8df', 1, 0);
+  else if (code === 45 || code === 48) g = cloud('#8e9ba5', 0, -3) + '<g stroke="#cfd8df"><path d="M4 19h16M6 22h12"/></g>';
+  else if (code >= 95) g = cloud('#6f7d88', 0, -3) + '<path d="M13 15l-3 5h3l-2 4" stroke="#ffc93c" stroke-width="2" fill="none"/>';
+  else if ((code >= 71 && code <= 77) || code === 85 || code === 86) g = cloud('#cfd8df', 0, -4) + flakes;
+  else g = cloud('#9fb0bd', 0, -4) + drops('#4cc2ff');
+  return `<svg class="wx" viewBox="0 0 24 24" fill="none" stroke-linecap="round">${g}</svg>`;
+}
 async function loadWeather() {
   if (!S.city) return;
   const u = S.metric ? '' : '&temperature_unit=fahrenheit&wind_speed_unit=mph';
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.city.lat}&longitude=${S.city.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4${u}`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.city.lat}&longitude=${S.city.lon}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4${u}`);
     const j = await r.json();
     $('wxTemp').textContent = Math.round(j.current.temperature_2m) + '°';
+    $('wxIcon').innerHTML = wxIcon(j.current.weather_code, j.current.is_day !== 0);
     $('wxDesc').textContent = `${WX[j.current.weather_code] || ''} · ${S.city.name}`;
     $('wxDays').innerHTML = j.daily.time.slice(1).map((t, i) => {
       const day = new Date(t + 'T12:00').toLocaleDateString(undefined, {weekday:'short'});
-      return `<div>${esc(day)}<b>${Math.round(j.daily.temperature_2m_max[i+1])}° / ${Math.round(j.daily.temperature_2m_min[i+1])}°</b>${esc(WX[j.daily.weather_code[i+1]] || '')}</div>`;
+      return `<div>${wxIcon(j.daily.weather_code[i+1], true)}<span>${esc(day)}</span><b>${Math.round(j.daily.temperature_2m_max[i+1])}° / ${Math.round(j.daily.temperature_2m_min[i+1])}°</b>${esc(WX[j.daily.weather_code[i+1]] || '')}</div>`;
     }).join('');
     localStorage.setItem('dash.wx', $('weather').innerHTML);
   } catch (e) {
@@ -91,18 +156,28 @@ document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
 });
 function paintIcons() { document.querySelectorAll('.ip').forEach(i => i.innerHTML = st.playing ? PAUSE : PLAY); }
 const ago = ms => ms < 0 ? 'never' : ms < 5000 ? 'just now' : ms < 60000 ? Math.round(ms / 1000) + ' s ago' : Math.round(ms / 60000) + ' min ago';
+let scrubbing = false, scrubAt = 0;
+$('mSeek').addEventListener('input', () => {
+  scrubbing = true; $('tCur').textContent = fmt($('mSeek').value / 1000 * st.dur);
+  $('mSeek').style.setProperty('--p', $('mSeek').value / 10 + '%');
+});
+$('mSeek').addEventListener('change', () => {
+  const sec = $('mSeek').value / 1000 * st.dur;
+  fetch('/api/seek?ms=' + Math.round(sec * 1000)).catch(() => {});
+  st.pos = sec; stAt = Date.now(); scrubbing = false; scrubAt = Date.now(); lastNow = -1;
+});
 async function poll() {
   try { st = await (await fetch('/api/state')).json(); stAt = Date.now(); } catch (e) { return; }
   if (typeof loadLyrics === 'function' && st.title && (st.artist || '') + '|' + st.title !== lyr.key) { loadLyrics(); }
   else if (!st.title && lyr.key) { lyr = {key: ''}; paintLyrics(); }
   const has = st.connected && (st.title || st.artist);
-  $('phoneDot').classList.toggle('on', st.connected);
+
   $('music').classList.toggle('live', !!st.connected);
   $('music').classList.toggle('playing', !!has);
-  const chip = (id, cls, text) => { $(id).className = 'chip ' + cls; $(id).querySelector('span').textContent = text; };
-  chip('cWifi', st.hotspot ? 'ok' : st.ip ? '' : 'bad', st.hotspot ? 'iPhone hotspot' : st.ip ? `Wi-Fi: ${st.ssid || st.ip} (not hotspot)` : 'No Wi-Fi: tap to connect');
-  chip('cAir', st.connected ? 'ok' : st.airState < 0 ? 'bad' : '', st.connected ? 'AirPlay connected' : st.airState < 0 ? 'AirPlay failed' : st.airState > 0 ? `AirPlay ready as "${st.airName}"` : 'AirPlay starting');
-  chip('cLoc', st.locSrc === 'phone' && st.locAge < 30000 ? 'ok' : '', st.locSrc === 'phone' && st.locAge < 30000 ? 'Location from phone' : st.locAge >= 0 ? 'Rough location' : 'No location');
+  const light = (id, cls, title) => { $(id).className = 'light ' + cls; $(id).title = title; };
+  light('lPhone', st.connected ? 'blue' : st.airState < 0 ? 'bad' : '', st.connected ? 'iPhone connected' : 'iPhone not connected');
+  light('lWifi', st.hotspot ? 'ok' : st.ip ? 'warn' : 'bad', st.hotspot ? 'On the iPhone hotspot' : st.ip ? 'On another Wi-Fi' : 'No Wi-Fi');
+  light('lLoc', st.locSrc === 'phone' && st.locAge < 30000 ? 'ok' : st.locAge >= 0 ? 'warn' : '', 'Car location');
   $('k1').classList.toggle('ok', !!st.hotspot);
   $('k1s').textContent = st.hotspot ? `Connected to ${st.ssid || 'the hotspot'}` : st.ip ? `On "${st.ssid || 'another network'}". Switch to your iPhone's hotspot` : 'Not on Wi-Fi';
   $('k3').classList.toggle('ok', !!st.connected);
@@ -114,8 +189,11 @@ async function poll() {
   const src = st.connected ? 'Playing from ' + (st.device || 'iPhone') : 'Not connected';
   $('mSrc').textContent = src; $('homeSrc').textContent = st.connected ? src : 'Now playing';
   const p = st.dur > 0 ? Math.min(1, st.pos / st.dur) : 0;
-  $('homeProg').style.width = $('mProg').style.width = (p * 100) + '%';
-  $('tCur').textContent = fmt(st.pos); $('tDur').textContent = fmt(st.dur);
+  $('homeProg').style.width = (p * 100) + '%';
+  if (!scrubbing && Date.now() - scrubAt > 2500) { $('mSeek').value = p * 1000; $('tCur').textContent = fmt(st.pos); }
+  $('mSeek').disabled = !(st.dur > 0 && st.canControl);
+  $('mSeek').style.setProperty('--p', $('mSeek').value / 10 + '%');
+  $('tDur').textContent = fmt(st.dur);
   paintIcons();
   if (st.artVer !== artVer) {
     artVer = st.artVer;
@@ -377,5 +455,5 @@ setInterval(tickLyrics, 250);
 paintLyrics();
 
 /* ---------- start ---------- */
-show(S.view === 'maps' ? 'home' : S.view);
+show(VIEWS.includes(S.view) && S.view !== 'maps' ? S.view : 'home');
 }

@@ -18,24 +18,23 @@
     <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Music</span></button>
   <button class="nav" data-view="maps" aria-label="Maps">
     <svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Maps</span></button>
-  <button class="nav" data-view="settings" aria-label="Settings">
+  <button class="nav" id="setBtn" aria-label="Settings">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span></button>
-  <div id="phoneDot" title="Phone"><i></i><span>Phone</span></div>
+  <div id="lights">
+    <button class="light" id="lPhone" data-go="music" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><i></i></button>
+    <button class="light" id="lWifi" onclick="window.Native&&Native.openWifi()" aria-label="Wi-Fi"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><i></i></button>
+    <button class="light" id="lLoc" data-go="settings" aria-label="Location"><svg viewBox="0 0 24 24"><path d="M12 22s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><i></i></button>
+  </div>
 </nav>
 
 <main>
   <!-- HOME -->
   <section id="home" class="view on">
     <div id="clockTile" class="tile">
-      <div id="bigTime">--:--</div>
-      <div id="bigDate">&nbsp;</div>
-      <div id="status">
-        <button class="chip" id="cWifi" onclick="window.Native&&Native.openWifi()"><i></i><span>Wi-Fi</span></button>
-        <button class="chip" id="cAir" data-go="music"><i></i><span>AirPlay</span></button>
-        <button class="chip" id="cLoc" data-go="settings"><i></i><span>Location</span></button>
-      </div>
+      <div id="bigTime"><span class="ghost" id="ghostTime">88:88</span><span class="lit" id="litTime">--:--</span><span id="ampm"></span></div>
+      <div id="bigDate"><span class="ghost" id="ghostDate"></span><span class="lit" id="litDate"></span></div>
       <div id="weather">
-        <div id="wxNow"><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
+        <div id="wxNow"><span id="wxIcon"></span><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
         <div id="wxDays"></div>
       </div>
     </div>
@@ -72,7 +71,7 @@
       <div class="npTitle big" id="mTitle">Nothing playing</div>
       <div class="npArtist" id="mArtist">&nbsp;</div>
       <div class="npArtist" id="mAlbum">&nbsp;</div>
-      <div class="bar wide"><i id="mProg"></i></div>
+      <input id="mSeek" type="range" min="0" max="1000" value="0" aria-label="Song position">
       <div id="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
       <div class="ctrls">
         <button class="ctl sm" data-cmd="volumedown" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4zM16 12h6"/></svg></button>
@@ -113,8 +112,13 @@
     <div id="gpsNote" hidden></div>
   </section>
 
-  <!-- SETTINGS -->
-  <section id="settings" class="view">
+  <div id="dots"><i data-v="home"></i><i data-v="music"></i><i data-v="maps"></i></div>
+</main>
+
+<!-- SETTINGS: pulls down from the top -->
+  <div id="sheetBg"></div>
+  <section id="settings">
+    <div id="sheetBody">
     <div class="tile form">
       <h2>Settings</h2>
       <label>Weather city<span class="row"><input id="cityQ" placeholder="e.g. Austin, TX"><button class="btn" id="citySave">Save</button></span></label>
@@ -144,8 +148,10 @@
       <h3>What's happened</h3>
       <ul id="log"></ul>
     </div>
+    </div>
+    <div id="grab"><i></i></div>
   </section>
-</main>
+
 
 <script src="leaflet/leaflet.js"></script>
 <script src="app.js"></script>

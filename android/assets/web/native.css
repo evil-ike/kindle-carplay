@@ -62,3 +62,59 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #lyrics p.now{color:var(--ink)}
 #lyrics.plain p{color:var(--ink);font-size:20px;font-weight:500}
 #lyrics .msg{color:var(--mute);font:500 18px Barlow;text-align:center}
+
+/* ---------- v1.3 look ---------- */
+@font-face{font-family:Seg7;src:url(fonts/DSEG7Classic-BoldItalic.woff2) format('woff2')}
+@font-face{font-family:Seg14;src:url(fonts/DSEG14Classic-BoldItalic.woff2) format('woff2')}
+:root{--vfd:#5ef0ff}
+#clockTile{background:radial-gradient(120% 90% at 30% 25%,#122a33 0,#0c1418 60%,#0a1013 100%);border:1px solid #1a2a31}
+#bigTime,#bigDate{position:relative;display:inline-block;align-self:flex-start;line-height:1}
+#bigTime{font:clamp(84px,12.5vw,132px)/1 Seg7;letter-spacing:0;margin:14px 0 0}
+#bigTime .lit,#bigDate .lit{position:relative;color:var(--vfd);text-shadow:0 0 6px #5ef0ffcc,0 0 22px #5ef0ff66}
+#bigTime .ghost,#bigDate .ghost{position:absolute;left:0;top:0;color:#5ef0ff12;text-shadow:none}
+#ampm{font:20px Seg14;color:var(--vfd);text-shadow:0 0 8px #5ef0ff99;margin-left:14px;vertical-align:top;position:relative;top:6px}
+#bigDate{font:26px Seg14;margin-top:22px}
+#wxNow{align-items:center}
+#wxIcon .wx{width:64px;height:64px}
+#wxDays div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
+#wxDays .wx{width:34px;height:34px;grid-row:span 2}
+#wxDays span{color:var(--mute)}
+
+/* side-bar status lights by the phone light */
+#lights{margin-top:auto;display:flex;flex-direction:column;gap:4px;align-items:center;padding-bottom:4px}
+.light{position:relative;width:52px;height:44px;display:grid;place-items:center;color:var(--mute)}
+.light svg{width:24px;height:24px}
+.light i{position:absolute;right:8px;top:6px;width:10px;height:10px;border-radius:50%;background:#3a444c;border:2px solid #090c0e}
+.light.ok i{background:#3ddc84}.light.warn i{background:#e5a23a}.light.bad i{background:var(--hot)}
+.light.blue i{background:#4cc2ff;box-shadow:0 0 0 4px #4cc2ff33}
+.light.blue,.light.ok{color:var(--ink)}
+#railTime{margin-bottom:4px}
+
+/* screens slide when swiped */
+.view.from-right{animation:inR .28s ease-out}.view.from-left{animation:inL .28s ease-out}
+@keyframes inR{from{transform:translateX(60px);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-60px);opacity:0}to{transform:none;opacity:1}}
+#dots{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:flex;gap:8px;z-index:700}
+#dots i{width:8px;height:8px;border-radius:4px;background:#ffffff30;transition:width .2s}
+#dots i.on{width:22px;background:var(--acc)}
+.view{padding-bottom:20px}
+#maps{padding-bottom:0}
+
+/* settings pull down from the top */
+#settings{position:fixed;left:var(--rail);right:0;top:0;height:92%;z-index:2000;background:#0f1418;border-radius:0 0 26px 26px;
+  box-shadow:0 20px 50px #000c;transform:translateY(-100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+#settings.open{transform:none}
+#settings.drag{transition:none}
+#sheetBody{flex:1;min-height:0;display:flex;gap:14px;padding:14px;overflow:hidden}
+#sheetBody .form{flex:1;max-width:none;overflow-y:auto}
+#grab{height:30px;display:grid;place-items:center;flex:none;cursor:pointer}
+#grab i{width:60px;height:5px;border-radius:3px;background:#ffffff40}
+#sheetBg{position:fixed;inset:0;background:#0008;z-index:1999;opacity:0;pointer-events:none;transition:opacity .3s}
+#sheetBg.open{opacity:1;pointer-events:auto}
+#setBtn.on{background:var(--tile2);color:var(--acc)}
+
+/* scrub bar */
+#mSeek{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;margin-top:auto;--p:0%}
+#mSeek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p),var(--line) var(--p))}
+#mSeek::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-8px;box-shadow:0 2px 6px #0008}
+#mSeek:disabled::-webkit-slider-thumb{background:transparent;box-shadow:none}

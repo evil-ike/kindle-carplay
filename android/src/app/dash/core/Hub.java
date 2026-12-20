@@ -86,6 +86,12 @@ public final class Hub {
                 + ",\"hotspot\":" + (ip != null && ip.startsWith("172.20.10.")) + ",\"events\":" + eventsJson() + "}";
     }
 
+    /** Jumps to a position in the song (milliseconds). */
+    public void seek(long ms) {
+        control("setproperty?dacp.playingtime=" + ms);
+        pos = ms / 1000.0; posAt = System.currentTimeMillis();
+    }
+
     /** Sends a remote-control command to the phone (DACP). cmd: playpause, nextitem, previtem, volumeup, volumedown */
     public void control(final String cmd) {
         final String host = dacpHost != null ? dacpHost : phoneIp;
