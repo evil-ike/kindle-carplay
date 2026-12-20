@@ -164,21 +164,22 @@ function Flip(el) {
   this.el = el; this.top = q('.top'); this.bot = q('.bot'); this.ftop = q('.ftop'); this.fbot = q('.fbot'); this.v = null;
   el.querySelector('.fbot').addEventListener('animationend', () => { this.bot.textContent = this.v; el.classList.remove('go'); });
 }
-Flip.prototype.set = function (v) {
+Flip.prototype.set = function (v, delay) {
   if (v === this.v) return;
+  if (delay && this.v !== null) { this.v2 = v; clearTimeout(this.dt); this.dt = setTimeout(() => this.set(this.v2), delay); return; }
   const old = this.v; this.v = v;
   if (old === null || document.hidden) { this.top.textContent = this.bot.textContent = this.ftop.textContent = this.fbot.textContent = v; return; }
   this.top.textContent = v; this.bot.textContent = old;   // behind: new top, old bottom
   this.ftop.textContent = old; this.fbot.textContent = v; // the falling flap: old top front, new bottom back
   this.el.classList.remove('go'); void this.el.offsetWidth; this.el.classList.add('go');
 };
-const fH = new Flip($('fH')), fM = new Flip($('fM'));
+const FL = ['fH1', 'fH2', 'fM1', 'fM2'].map(id => new Flip($(id)));
 function fitClock() { // make the flip cards fill the clock tile
   const t = $('clockTile'); if (!t.clientWidth) return;
-  const cw = (t.clientWidth - 40 - 12) / 2;
+  const cw = (t.clientWidth - 40 - 3 * 10 - 22) / 4;
   const ch = Math.max(120, Math.min(300, t.clientHeight - 40 - $('dateLine').offsetHeight - $('weather').offsetHeight - 30));
   t.style.setProperty('--ch', ch + 'px');
-  t.style.setProperty('--fs', Math.round(Math.min(ch * 0.98, cw * 0.86)) + 'px');
+  t.style.setProperty('--fs', Math.round(Math.min(ch * 0.98, cw * 1.55)) + 'px');
 }
 addEventListener('resize', fitClock);
 if (document.fonts) document.fonts.ready.then(fitClock);
@@ -187,7 +188,9 @@ function tick() {
   const d = new Date();
   let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'), ap = '';
   if (!S.h24) { ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; }
-  fH.set(S.h24 ? String(h).padStart(2, '0') : String(h)); fM.set(m);
+  const digits = String(h).padStart(2, '0') + m;
+  // the right-most card flips first and each one to its left follows a beat later, like a real flip clock
+  for (let k = 3; k >= 0; k--) FL[k].set(digits[k], (3 - k) * 140);
   $('ampm').textContent = ap;
   $('railTime').textContent = `${h}:${m}`;
   $('dWeekday').textContent = d.toLocaleDateString(undefined, {weekday: 'long'});
