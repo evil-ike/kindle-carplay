@@ -4,7 +4,10 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.IntentFilter;
+import android.net.ConnectivityManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.location.Location;
@@ -52,6 +55,25 @@ public class DashService extends Service {
     private LocationManager lm;
     private LocationListener locL;
     private final Hub hub = Hub.I;
+    private String advName; private int advPort; private String lastIp = "";
+    private final android.os.Handler main = new android.os.Handler();
+    private final BroadcastReceiver netRx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            main.removeCallbacks(netCheck); main.postDelayed(netCheck, 1500);
+        }
+    };
+    private final Runnable netCheck = new Runnable() { public void run() {
+        refreshIp();
+        if (!hub.ip.equals(lastIp)) {
+            lastIp = hub.ip;
+            if (hub.ip.isEmpty()) hub.log("Wi-Fi disconnected");
+            else {
+                hub.log("On Wi-Fi " + (hub.ssid.isEmpty() ? "" : "\"" + hub.ssid + "\" ") + "as " + hub.ip
+                        + (hub.ip.startsWith("172.20.10.") ? " (iPhone hotspot)" : ""));
+                if (advName != null) { unadvertise(); advertise(advName, advPort); } // announce again on the new network
+            }
+        }
+    } };
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -77,6 +99,7 @@ public class DashService extends Service {
 
         raop = new Raop(hw, new TrackOut(), new Raop.Listener() {
             public void onClient(String ip, String dacpId, String ar, String name) {
+                hub.log((name != null ? name : "iPhone") + " connected over AirPlay");
                 hub.connected = true; hub.phoneIp = ip; hub.dacpId = dacpId; hub.activeRemote = ar; hub.device = name;
                 hub.dacpPort = 0; hub.dacpHost = null;
                 findRemote(dacpId);
@@ -92,11 +115,12 @@ public class DashService extends Service {
             }
             public void onVolume(float g) {}
             public void onDisconnect() {
+                hub.log("iPhone stopped AirPlay");
                 hub.connected = false; hub.playing = false; hub.title = null; hub.artist = null; hub.album = null;
                 hub.art = null; hub.dur = 0; hub.pos = 0; hub.dacpPort = 0;
                 stopDacp();
             }
-            public void log(String m) { Log.i(TAG, m); }
+            public void log(String m) { Log.i(TAG, m); if (!m.startsWith("bad")) hub.log(m); }
         });
         try {
             int port = raop.start(5000);
@@ -105,7 +129,8 @@ public class DashService extends Service {
             try { advertise(Raop.serviceName(hw, hub.airName), raop.start(0)); } catch (IOException e2) { Log.e(TAG, "raop", e2); }
         }
         startLocation();
-        refreshIp();
+        registerReceiver(netRx, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        main.post(netCheck);
     }
 
     static byte[] hwAddr(SharedPreferences sp) {
@@ -124,6 +149,11 @@ public class DashService extends Service {
 
     void refreshIp() {
         try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            String id = wm.getConnectionInfo() != null ? wm.getConnectionInfo().getSSID() : null;
+            hub.ssid = id == null || id.contains("unknown ssid") ? "" : id.replace("\"", "");
+        } catch (Exception e) { hub.ssid = ""; }
+        try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
                 for (InetAddress a : Collections.list(ni.getInetAddresses()))
@@ -134,14 +164,19 @@ public class DashService extends Service {
     }
 
     /* ---- Bonjour ---- */
+    private void unadvertise() {
+        try { if (reg != null) nsd.unregisterService(reg); } catch (Exception e) {}
+        reg = null;
+    }
     private void advertise(String name, int port) {
+        advName = name; advPort = port;
         nsd = (NsdManager) getSystemService(Context.NSD_SERVICE);
         NsdServiceInfo si = new NsdServiceInfo();
         si.setServiceName(name); si.setServiceType("_raop._tcp"); si.setPort(port);
         for (Map.Entry<String, String> e : Raop.txt().entrySet()) si.setAttribute(e.getKey(), e.getValue());
         reg = new NsdManager.RegistrationListener() {
-            public void onServiceRegistered(NsdServiceInfo s) { Log.i(TAG, "AirPlay ready: " + s.getServiceName()); }
-            public void onRegistrationFailed(NsdServiceInfo s, int err) { Log.e(TAG, "AirPlay advertise failed " + err); }
+            public void onServiceRegistered(NsdServiceInfo s) { hub.airState = 1; hub.log("AirPlay ready as \"" + hub.airName + "\""); }
+            public void onRegistrationFailed(NsdServiceInfo s, int err) { hub.airState = -1; hub.log("AirPlay could not start (error " + err + ")"); }
             public void onServiceUnregistered(NsdServiceInfo s) {}
             public void onUnregistrationFailed(NsdServiceInfo s, int err) {}
         };
@@ -166,7 +201,7 @@ public class DashService extends Service {
                     public void onServiceResolved(NsdServiceInfo s2) {
                         hub.dacpHost = s2.getHost() != null ? s2.getHost().getHostAddress() : hub.phoneIp;
                         hub.dacpPort = s2.getPort();
-                        Log.i(TAG, "phone remote at " + hub.dacpHost + ":" + hub.dacpPort);
+                        hub.log("Play/pause/skip linked to the phone");
                     }
                 });
             }
@@ -218,7 +253,9 @@ public class DashService extends Service {
 
     @Override public void onDestroy() {
         running = false;
-        try { if (reg != null) nsd.unregisterService(reg); } catch (Exception e) {}
+        try { unregisterReceiver(netRx); } catch (Exception e) {}
+        main.removeCallbacks(netCheck);
+        unadvertise();
         stopDacp();
         if (raop != null) raop.stop();
         if (web != null) web.stop();

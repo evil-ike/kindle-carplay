@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -36,6 +37,16 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUserAgentString(s.getUserAgentString() + " DashCarApp/1.0");
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void openWifi() {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); }
+                catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
+            }
+            @JavascriptInterface public void openBluetooth() {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); }
+                catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
+            }
+        }, "Native");
         web.setWebViewClient(new WebViewClient() {
             @Override public void onReceivedError(WebView v, int code, String desc, String url) {
                 h.postDelayed(new Runnable() { public void run() { load(); } }, 800); // server still starting

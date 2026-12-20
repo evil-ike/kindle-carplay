@@ -17,6 +17,7 @@ function show(v) {
   if (v === 'maps') { initMap(); setTimeout(() => map && map.invalidateSize(), 50); }
 }
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
 $('navTile').onclick = () => { show('maps'); if (!route) setTimeout(() => $('placeQ').focus(), 100); };
 
 window.goHome = () => show('home');
@@ -90,6 +91,15 @@ async function poll() {
   const has = st.connected && (st.title || st.artist);
   $('phoneDot').classList.toggle('on', st.connected);
   $('music').classList.toggle('live', !!st.connected);
+  $('music').classList.toggle('playing', !!has);
+  const chip = (id, cls, text) => { $(id).className = 'chip ' + cls; $(id).querySelector('span').textContent = text; };
+  chip('cWifi', st.hotspot ? 'ok' : st.ip ? '' : 'bad', st.hotspot ? 'iPhone hotspot' : st.ip ? `Wi-Fi: ${st.ssid || st.ip} (not hotspot)` : 'No Wi-Fi: tap to connect');
+  chip('cAir', st.connected ? 'ok' : st.airState < 0 ? 'bad' : '', st.connected ? 'AirPlay connected' : st.airState < 0 ? 'AirPlay failed' : st.airState > 0 ? `AirPlay ready as "${st.airName}"` : 'AirPlay starting');
+  chip('cLoc', st.locSrc === 'phone' && st.locAge < 30000 ? 'ok' : '', st.locSrc === 'phone' && st.locAge < 30000 ? 'Location from phone' : st.locAge >= 0 ? 'Rough location' : 'No location');
+  $('k1').classList.toggle('ok', !!st.hotspot);
+  $('k1s').textContent = st.hotspot ? `Connected to ${st.ssid || 'the hotspot'}` : st.ip ? `On "${st.ssid || 'another network'}". Switch to your iPhone's hotspot` : 'Not on Wi-Fi';
+  $('k3').classList.toggle('ok', !!st.connected);
+  $('log').innerHTML = (st.events || []).map(e => `<li>${esc(e)}</li>`).join('') || '<li>Nothing yet</li>';
   $('homeTitle').textContent = $('mTitle').textContent = has ? (st.title || 'Unknown song') : (st.connected ? 'Connected' : 'Nothing playing');
   $('homeArtist').textContent = has ? (st.artist || '') : (st.connected ? 'Waiting for music…' : 'AirPlay from your iPhone to start');
   $('mArtist').textContent = has ? (st.artist || '') : '\u00a0';
@@ -108,7 +118,7 @@ async function poll() {
   }
   document.querySelectorAll('.airName').forEach(e => e.textContent = st.airName);
   $('sIp').textContent = st.ip || 'Not on Wi-Fi';
-  $('sUrl').textContent = `http://${st.ip || '172.20.10.2'}:8080/loc?lat=…&lon=…`;
+  $('sUrl').textContent = `http://${st.hotspot ? st.ip : '172.20.10.2'}:8080/loc?lat=`;
   $('sMusic').textContent = st.connected ? `Connected (${st.device || 'iPhone'})` + (st.canControl ? '' : ', controls not found yet') : 'Not connected';
   $('sLoc').textContent = st.locAge < 0 ? 'Waiting for the phone' : `${st.locSrc === 'phone' ? 'From phone' : 'Tablet estimate'} · ${ago(st.locAge)}`;
   if (st.locAge >= 0 && (lastLocAge < 0 || st.locAge < lastLocAge)) { lastLoc = st; onPos(st); }

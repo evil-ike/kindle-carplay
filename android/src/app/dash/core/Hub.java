@@ -19,7 +19,19 @@ public final class Hub {
     public volatile long locAt; public volatile String locSrc = "";
     public volatile long phoneLocAt;
     // info
-    public volatile String ip = "", airName = "Dash";
+    public volatile String ip = "", airName = "Dash", ssid = "";
+    public volatile int airState; // 0 starting, 1 ready, -1 failed
+    private final java.util.LinkedList<String> events = new java.util.LinkedList<String>();
+
+    public void log(String msg) {
+        String t = new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(new java.util.Date());
+        synchronized (events) { events.addFirst(t + "  " + msg); while (events.size() > 40) events.removeLast(); }
+    }
+    private String eventsJson() {
+        StringBuilder b = new StringBuilder("[");
+        synchronized (events) { for (String e : events) { if (b.length() > 1) b.append(','); b.append(q(e)); } }
+        return b.append(']').toString();
+    }
 
     public synchronized void setLocation(double la, double lo, double spd, double ac, double hd, String src) {
         long now = System.currentTimeMillis();
@@ -35,7 +47,7 @@ public final class Hub {
         }
         lat = la; lon = lo; speed = spd; acc = ac; locAt = now; locSrc = src;
         if (hd >= 0) heading = hd;
-        if (phone) phoneLocAt = now;
+        if (phone) { if (now - phoneLocAt > 60000) log("Location arriving from the phone"); phoneLocAt = now; }
     }
 
     static double dist(double a1, double o1, double a2, double o2) {
@@ -70,7 +82,8 @@ public final class Hub {
                 + ",\"artVer\":" + (art != null ? artVer : 0) + ",\"canControl\":" + (dacpPort > 0)
                 + ",\"lat\":" + lat + ",\"lon\":" + lon + ",\"speed\":" + speed + ",\"acc\":" + acc + ",\"heading\":" + heading
                 + ",\"locAge\":" + (locAt > 0 ? (now - locAt) : -1) + ",\"locSrc\":" + q(locSrc)
-                + ",\"ip\":" + q(ip) + ",\"airName\":" + q(airName) + "}";
+                + ",\"ip\":" + q(ip) + ",\"airName\":" + q(airName) + ",\"ssid\":" + q(ssid) + ",\"airState\":" + airState
+                + ",\"hotspot\":" + (ip != null && ip.startsWith("172.20.10.")) + ",\"events\":" + eventsJson() + "}";
     }
 
     /** Sends a remote-control command to the phone (DACP). cmd: playpause, nextitem, previtem, volumeup, volumedown */

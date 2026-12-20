@@ -30,3 +30,23 @@
 code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere;user-select:text}
 .carDot{width:26px;height:26px;border-radius:50%;background:#4cc2ff;border:3px solid #fff;box-shadow:0 0 0 8px #4cc2ff40;display:grid;place-items:center}
 .carDot svg{width:14px;height:14px;fill:#fff;stroke:none}
+
+#status{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--tile2);font-size:15px;color:var(--ink)}
+.chip i{width:10px;height:10px;border-radius:50%;background:#e5a23a;flex:none}
+.chip.ok i{background:#3ddc84}.chip.bad i{background:var(--hot)}
+#checklist{list-style:none;padding:0;margin:10px 0 0}
+#checklist li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+#checklist li>i{width:24px;height:24px;border-radius:50%;border:2px solid var(--mute);flex:none;display:grid;place-items:center}
+#checklist li.ok>i{background:#3ddc84;border-color:#3ddc84}
+#checklist li.ok>i::after{content:'';width:10px;height:5px;border:solid #0d1114;border-width:0 0 3px 3px;transform:rotate(-45deg) translate(1px,-1px)}
+#checklist li>div{flex:1}
+#checklist li b{display:block;color:var(--ink);font-weight:600}
+#checklist li span{color:var(--mute);font-size:14px}
+#checklist .btn{height:40px;padding:0 14px;font-size:14px;background:var(--line);color:var(--ink)}
+#music.live #howto{display:block}
+#music.playing #howto{display:none}
+#log{list-style:none;padding:0;margin:6px 0 0;font-size:13px;color:var(--mute);max-height:220px;overflow-y:auto}
+#log li{padding:4px 0;border-bottom:1px solid var(--line)}
+#settings{overflow:hidden}
+#settings .form{overflow-y:auto}

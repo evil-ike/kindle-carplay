@@ -29,6 +29,11 @@
     <div id="clockTile" class="tile">
       <div id="bigTime">--:--</div>
       <div id="bigDate">&nbsp;</div>
+      <div id="status">
+        <button class="chip" id="cWifi" onclick="window.Native&&Native.openWifi()"><i></i><span>Wi-Fi</span></button>
+        <button class="chip" id="cAir" data-go="music"><i></i><span>AirPlay</span></button>
+        <button class="chip" id="cLoc" data-go="settings"><i></i><span>Location</span></button>
+      </div>
       <div id="weather">
         <div id="wxNow"><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
         <div id="wxDays"></div>
@@ -77,10 +82,11 @@
         <button class="ctl sm" data-cmd="volumeup" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4zM16 12h6M19 9v6"/></svg></button>
       </div>
       <div id="howto">
-        <b>Play from your iPhone</b>
-        <ol>
-          <li>Connect this tablet to your iPhone's Personal Hotspot.</li>
-          <li>On the iPhone, open Control Center, tap the AirPlay icon on the music tile, and pick <b class="airName">Dash</b>.</li>
+        <b>Play music from your iPhone</b>
+        <ol id="checklist">
+          <li id="k1"><i></i><div><b>Put this tablet on your iPhone's hotspot</b><span id="k1s">Not on the hotspot yet</span></div><button class="btn ghost" onclick="window.Native&&Native.openWifi()">Wi-Fi</button></li>
+          <li id="k2"><i></i><div><b>Connect this tablet to the car stereo</b><span>Bluetooth pairing, or an aux cable</span></div><button class="btn ghost" onclick="window.Native&&Native.openBluetooth()">Bluetooth</button></li>
+          <li id="k3"><i></i><div><b>On the iPhone, AirPlay to <span class="airName">Dash</span></b><span>Control Center → hold the music tile → AirPlay icon</span></div></li>
         </ol>
       </div>
     </div>
@@ -129,12 +135,14 @@
       <h3>Send your location from the iPhone</h3>
       <p class="muted">Make this Shortcut once in the iPhone's Shortcuts app, then run it when you start driving:</p>
       <ol class="steps">
-        <li><b>Repeat</b> 1000 times</li>
-        <li>Inside it: <b>Get Current Location</b></li>
-        <li><b>Get Contents of URL</b>, URL: <code id="sUrl">http://172.20.10.2:8080/loc?lat=…&amp;lon=…</code><br>
-          <span class="muted">Type the start, then insert <i>Current Location</i> and tap it to pick <i>Latitude</i>; same for <i>Longitude</i>.</span></li>
+        <li><b>Repeat</b> 1000 times, and inside it:</li>
+        <li><b>Get Current Location</b> (Precision: Best)</li>
+        <li><b>Text</b>: <code id="sUrl">http://172.20.10.2:8080/loc?lat=</code> then the <i>Latitude</i> of Current Location, <code>&amp;lon=</code>, then its <i>Longitude</i>. No spaces.</li>
+        <li><b>Get Contents of</b> Text</li>
         <li><b>Wait</b> 2 seconds</li>
       </ol>
+      <h3>What's happened</h3>
+      <ul id="log"></ul>
     </div>
   </section>
 </main>

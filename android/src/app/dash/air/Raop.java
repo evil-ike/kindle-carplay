@@ -50,7 +50,7 @@ public final class Raop {
         Map<String, String> t = new LinkedHashMap<String, String>();
         t.put("txtvers", "1"); t.put("ch", "2"); t.put("cn", "0,1"); t.put("da", "true"); t.put("et", "0,1");
         t.put("md", "0,1,2"); t.put("pw", "false"); t.put("sv", "false"); t.put("sr", "44100"); t.put("ss", "16");
-        t.put("tp", "UDP"); t.put("vn", "65537"); t.put("vs", "105.1"); t.put("am", "Dash1,1"); t.put("sf", "0x4");
+        t.put("tp", "UDP"); t.put("vn", "65537"); t.put("vs", "105.1"); t.put("am", "Dash1,1"); t.put("sf", "0x4"); t.put("ek", "1"); t.put("fv", "76400.10");
         return t;
     }
     public static String serviceName(byte[] hw, String name) {
@@ -221,7 +221,7 @@ public final class Raop {
         final short[][] ring = new short[1024][];
         final int[] ringSeq = new int[1024];
         final Object lock = new Object();
-        int nextSeq = -1, buffered = 0;
+        int nextSeq = -1, buffered = 0, lastRecv = -1;
         volatile long lastPacket = 0;
         volatile boolean playing = false;
         volatile boolean flushed = false;
@@ -263,7 +263,7 @@ public final class Raop {
         void record() { flushed = false; }
 
         void flush() {
-            synchronized (lock) { Arrays.fill(ring, null); buffered = 0; nextSeq = -1; flushed = true; }
+            synchronized (lock) { Arrays.fill(ring, null); buffered = 0; nextSeq = -1; lastRecv = -1; flushed = true; }
             out.flush();
             setPlaying(false);
         }
@@ -274,7 +274,8 @@ public final class Raop {
                 for (String l : new String(body, "UTF-8").split("\r?\n")) {
                     if (l.startsWith("volume:")) {
                         volumeDb = Double.parseDouble(l.substring(7).trim());
-                        float g = volumeDb <= -30 ? 0f : (float) Math.pow(10, volumeDb * 1.5 / 20.0);
+                        float lin = volumeDb <= -30 ? 0f : (float) ((volumeDb + 30) / 30.0);
+                        float g = (float) Math.min(1.0, Math.pow(lin, 1.5));
                         out.setGain(g); ls.onVolume(g);
                     } else if (l.startsWith("progress:")) {
                         String[] p = l.substring(9).trim().split("/");
@@ -353,19 +354,16 @@ public final class Raop {
                 if (nextSeq < 0) nextSeq = seq;
                 int ahead = (seq - nextSeq) & 0xffff;
                 if (ahead >= 0x8000) return; // late packet, already played
-                if (ahead >= 1024) { Arrays.fill(ring, null); buffered = 0; nextSeq = seq; } // way ahead: resync
+                if (ahead >= 1024) { Arrays.fill(ring, null); buffered = 0; nextSeq = seq; lastRecv = -1; } // way ahead: resync
                 int i = seq & 1023;
                 if (ring[i] == null) buffered++;
                 ring[i] = frame; ringSeq[i] = seq;
-                // ask again for anything missing just behind this packet
-                if (ahead > 1 && ahead < 64) {
-                    int missStart = -1, count = 0;
-                    for (int s = nextSeq; s != seq; s = (s + 1) & 0xffff) {
-                        int j = s & 1023;
-                        if (ring[j] == null || ringSeq[j] != s) { if (missStart < 0) missStart = s; count++; }
-                    }
-                    if (count > 0 && count < 32) resend(missStart, count);
+                // ask again for anything skipped since the newest packet we had
+                if (lastRecv >= 0) {
+                    int gap = (seq - lastRecv - 1) & 0xffff;
+                    if (gap > 0 && gap < 64) resend((lastRecv + 1) & 0xffff, gap);
                 }
+                if (lastRecv < 0 || (((seq - lastRecv) & 0xffff) < 0x8000)) lastRecv = seq;
                 lock.notifyAll();
             }
         }
