@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d1114">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Dash</title>
+<meta name="claude:search" content="A car dashboard web app for a small tablet: big clock and date, weather, a music player for songs stored on the tablet, and a dark map with search and spoken turn-by-turn directions. Designed for a 1024 by 600 landscape screen with large touch buttons, like an in-car infotainment home screen.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<nav id="rail">
+  <div id="railTime">--:--</div>
+  <button class="nav on" data-view="home" aria-label="Home">
+    <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button class="nav" data-view="music" aria-label="Music">
+    <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Music</span></button>
+  <button class="nav" data-view="maps" aria-label="Maps">
+    <svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Maps</span></button>
+  <button class="nav" data-view="settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+  <button id="fsBtn" aria-label="Full screen">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</nav>
+
+<main>
+  <!-- HOME -->
+  <section id="home" class="view on">
+    <div id="clockTile" class="tile">
+      <div id="bigTime">--:--</div>
+      <div id="bigDate">&nbsp;</div>
+      <div id="weather">
+        <div id="wxNow"><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
+        <div id="wxDays"></div>
+      </div>
+    </div>
+    <div id="sideTiles">
+      <div id="npTile" class="tile">
+        <div class="tileLabel">Now playing</div>
+        <div class="npTitle" id="homeTitle">Nothing playing</div>
+        <div class="npArtist" id="homeArtist">Tap Music to add songs</div>
+        <div class="bar"><i id="homeProg"></i></div>
+        <div class="ctrls">
+          <button class="ctl" data-act="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5L9 12l10 7z"/></svg></button>
+          <button class="ctl big" data-act="toggle" aria-label="Play or pause"><svg class="ip" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+          <button class="ctl" data-act="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+        </div>
+      </div>
+      <button id="navTile" class="tile">
+        <div class="tileLabel">Navigation</div>
+        <div id="navTileMain">Where to?</div>
+        <div id="navTileSub">Search a place to get directions</div>
+      </button>
+    </div>
+  </section>
+
+  <!-- MUSIC -->
+  <section id="music" class="view">
+    <div id="player" class="tile">
+      <div id="art"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
+      <div class="npTitle" id="mTitle">Nothing playing</div>
+      <div class="npArtist" id="mArtist">&nbsp;</div>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Song position">
+      <div id="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+      <div class="ctrls">
+        <button class="ctl sm" id="shufBtn" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button class="ctl" data-act="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5L9 12l10 7z"/></svg></button>
+        <button class="ctl big" data-act="toggle" aria-label="Play or pause"><svg class="ip" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+        <button class="ctl" data-act="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+        <button class="ctl sm" id="repBtn" aria-label="Repeat"><svg viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+      </div>
+    </div>
+    <div id="library" class="tile">
+      <div id="libHead">
+        <input id="libSearch" type="search" placeholder="Search songs" aria-label="Search songs">
+        <label class="btn">Add songs<input id="addFiles" type="file" accept="audio/*" multiple hidden></label>
+        <label class="btn">Add folder<input id="addFolder" type="file" webkitdirectory multiple hidden></label>
+      </div>
+      <div id="libCount"></div>
+      <ul id="songs"></ul>
+    </div>
+  </section>
+
+  <!-- MAPS -->
+  <section id="maps" class="view">
+    <div id="map"></div>
+    <div id="mapSearch">
+      <form id="searchForm"><input id="placeQ" type="search" placeholder="Search a place or address" aria-label="Search a place"><button class="btn">Go</button></form>
+      <ul id="results"></ul>
+    </div>
+    <div id="guide" hidden>
+      <div id="gNext">
+        <div id="gArrow"></div>
+        <div><div id="gDist"></div><div id="gText"></div></div>
+      </div>
+      <div id="gSum"><span id="gEta"></span><button class="btn ghost" id="endNav">End</button></div>
+    </div>
+    <div id="mapBtns">
+      <div id="speed"><b id="spd">--</b><span id="spdU">mph</span></div>
+      <button class="round" id="recenter" aria-label="Center on my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    </div>
+    <div id="gpsNote" hidden></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="view">
+    <div class="tile form">
+      <h2>Settings</h2>
+      <label>Weather city<span class="row"><input id="cityQ" placeholder="e.g. Austin, TX"><button class="btn" id="citySave">Save</button></span></label>
+      <div id="cityMsg" class="muted"></div>
+      <div class="opts">
+        <label class="tog"><input type="checkbox" id="opt24"> 24-hour clock</label>
+        <label class="tog"><input type="checkbox" id="optMetric"> Metric (km, °C)</label>
+        <label class="tog"><input type="checkbox" id="optVoice" checked> Spoken directions</label>
+        <label class="tog"><input type="checkbox" id="optAwake" checked> Keep screen on</label>
+      </div>
+      <button class="btn ghost" id="clearLib">Remove all songs</button>
+      <p class="muted">Tip: in Silk, open the menu and choose <b>Add to Home Screen</b> so Dash opens full screen like an app. Map data © OpenStreetMap contributors, © CARTO. Search by Nominatim, routes by OSRM, weather by Open-Meteo.</p>
+    </div>
+  </section>
+</main>
+
+<audio id="audio" preload="metadata"></audio>
+<script src="leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
