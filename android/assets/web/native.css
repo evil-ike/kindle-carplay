@@ -118,3 +118,78 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #mSeek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p),var(--line) var(--p))}
 #mSeek::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-8px;box-shadow:0 2px 6px #0008}
 #mSeek:disabled::-webkit-slider-thumb{background:transparent;box-shadow:none}
+
+/* ---------- v1.4: scroll-wheel clock ---------- */
+#clockTile{background:radial-gradient(120% 90% at 30% 20%,#17222a 0,#0e1418 65%,#0b1013 100%)}
+#bigTime{--lh:1.04em;display:flex;align-items:center;gap:10px;font:700 clamp(84px,12vw,124px)/1 'Barlow Semi Condensed',sans-serif;margin:8px 0 0;letter-spacing:0}
+.wheel{position:relative;height:calc(var(--lh) * 1.75);width:.62em;overflow:hidden;border-radius:16px;
+  background:linear-gradient(#06090b,#1d272e 28%,#26323a 50%,#1d272e 72%,#06090b);box-shadow:inset 0 2px 0 #ffffff10,inset 0 -2px 0 #00000080,0 6px 18px #0008}
+.wheel.hr{width:1.14em}
+.wheel::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#0b1013 0,transparent 30%,transparent 70%,#0b1013 100%),linear-gradient(transparent 49.6%,#00000070 50%,transparent 50.6%)}
+.strip{position:absolute;left:0;right:0;top:0;transform:translateY(calc((0.375 - var(--i, 0)) * var(--lh)));transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+.strip span{display:block;height:var(--lh);line-height:var(--lh);text-align:center;color:#f3ecdc;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0006}
+.colon{display:flex;flex-direction:column;gap:.22em}
+.colon i{width:.12em;height:.12em;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+#ampm{font:700 26px 'Barlow Semi Condensed';color:var(--acc);align-self:flex-start;margin-top:.4em}
+#bigDate{font:600 24px 'Barlow Semi Condensed';letter-spacing:.08em;color:var(--acc);margin-top:16px;text-transform:uppercase}
+
+/* music tabs and lists */
+#tabs{display:flex;gap:6px;background:var(--tile2);padding:4px;border-radius:14px;margin:12px 0 4px}
+#tabs button{flex:1;height:40px;border-radius:10px;color:var(--mute);font-weight:600;font-size:15px}
+#tabs button.on{background:var(--acc);color:#04202e}
+#list{width:100%;height:100%;overflow-y:auto;padding:18px 16px;-webkit-overflow-scrolling:touch}
+#list h4{margin:0 0 10px;font:600 15px Barlow;color:var(--mute)}
+#list .it{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 12px;border-radius:12px;text-align:left;color:var(--ink);font-size:17px}
+#list button.it:active{background:var(--tile2)}
+#list .it.now{background:#4cc2ff22;color:var(--acc)}
+#list .it.past{color:#5d6a74}
+#list .it small{display:block;color:var(--mute);font-size:13px}
+#list .it b{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .it .tag{font-size:13px;color:var(--acc)}
+#list .msg{color:var(--mute);font-size:16px;line-height:1.5;padding:30% 10px 0;text-align:center}
+.npTitle.big{font-size:30px}
+
+/* ---------- v1.4: Today screen (calendar + weather report) ---------- */
+#clockTile{cursor:pointer}
+#day{display:none;grid-template-columns:1fr 1fr;gap:14px}
+#day.on{display:grid}
+#calTile,#wxTile{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#calHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#calHead h2{margin:0;font:600 26px 'Barlow Semi Condensed'}
+.cbtn{width:52px;height:52px;border-radius:14px;background:var(--tile2);font-size:34px;line-height:1;color:var(--ink)}
+.cbtn:active{background:#2a3640}
+#calWeek,#calGrid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+#calWeek span{font:600 13px Barlow;color:var(--mute);text-transform:uppercase;padding:4px 0}
+#calGrid{flex:1;grid-auto-rows:1fr;gap:4px;touch-action:none}
+#calGrid.next{animation:calUp .25s ease-out}#calGrid.prev{animation:calDn .25s ease-out}
+@keyframes calUp{from{transform:translateY(30px);opacity:0}}@keyframes calDn{from{transform:translateY(-30px);opacity:0}}
+#calGrid div{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;font:500 19px Barlow;color:var(--ink)}
+#calGrid div.out,#calGrid div.out.wk{color:#3e4a53}
+#calGrid div.wk{color:#b9c4cc}
+#calGrid div.today{background:var(--acc);color:#04202e;font-weight:700}
+#calGrid div.sel:not(.today){box-shadow:inset 0 0 0 2px var(--acc)}
+#calGrid .wx{width:18px;height:18px;margin-top:1px}
+#calFoot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:var(--mute);font-size:15px;min-height:44px}
+#wxTile{overflow-y:auto}
+#wxBig{display:flex;align-items:center;gap:14px}
+#wxBigIcon .wx{width:84px;height:84px}
+#wxBigTemp{font:600 54px/1 'Barlow Semi Condensed'}
+#wxBigDesc{color:var(--mute);font-size:16px;margin-top:4px}
+#wxHiLo{margin-left:auto;text-align:right;font:600 18px Barlow;line-height:1.5}
+#wxHiLo small{display:block;color:var(--mute);font-weight:500;font-size:14px}
+#wxStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px}
+#wxStats div{background:var(--tile2);border-radius:12px;padding:8px 10px;font:600 18px Barlow}
+#wxStats small{display:block;color:var(--mute);font:500 12px Barlow;text-transform:uppercase;letter-spacing:.04em}
+#wxHours{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin-bottom:4px;flex-shrink:0}
+#wxHours div{flex:0 0 58px;text-align:center;background:var(--tile2);border-radius:12px;padding:6px 0;font:600 16px Barlow}
+#wxHours small{display:block;color:var(--mute);font:500 12px Barlow}
+#wxHours .wx{width:28px;height:28px;display:block;margin:2px auto}
+#wxHours i{display:block;font-style:normal;font-size:11px;color:var(--acc);min-height:13px}
+#wxWeek div{display:grid;grid-template-columns:52px 30px 34px 1fr 34px;align-items:center;gap:8px;padding:5px 0;font:500 16px Barlow;border-top:1px solid #ffffff0d}
+#wxWeek div.sel{color:var(--acc)}
+#wxWeek .wx{width:28px;height:28px}
+#wxWeek i{font-style:normal;font-size:12px;color:var(--acc)}
+#wxWeek .bar{height:6px;border-radius:3px;background:#ffffff12;position:relative}
+#wxWeek .bar b{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4cc2ff,#ffc93c)}
+#wxWeek .lo{color:var(--mute);text-align:right}

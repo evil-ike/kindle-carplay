@@ -21,6 +21,49 @@ public final class Hub {
     // info
     public volatile String ip = "", airName = "Dash", ssid = "";
     public volatile int airState; // 0 starting, 1 ready, -1 failed
+    // music library bridge (filled by the iPhone Shortcut)
+    public final java.util.List<String> playlists = new java.util.ArrayList<String>();
+    public final java.util.List<String> tracks = new java.util.ArrayList<String>();
+    public volatile String tracksOf = "", pending = "", lastAsked = "";
+    public volatile long pendingAt, playlistsAt;
+    public final java.util.LinkedList<String[]> history = new java.util.LinkedList<String[]>();
+    public volatile boolean bootStart = true;
+
+    /** Remembers each new song so the Queue tab can show what played. */
+    public void songChanged(String t, String ar) {
+        if (t == null || t.isEmpty()) return;
+        synchronized (history) {
+            if (!history.isEmpty() && t.equals(history.getFirst()[0])) return;
+            history.addFirst(new String[]{t, ar == null ? "" : ar});
+            while (history.size() > 30) history.removeLast();
+        }
+    }
+    /** Asks the iPhone Shortcut to start a playlist the next time it checks in. */
+    public void requestPlaylist(String name) { pending = name; pendingAt = System.currentTimeMillis(); lastAsked = name; log("Asked the iPhone to play \"" + name + "\""); }
+    /** The Shortcut picks up the request; it is handed out once. */
+    public String takePending() {
+        String p = pending;
+        if (p.isEmpty()) return "";
+        if (System.currentTimeMillis() - pendingAt > 120000) { pending = ""; return ""; } // too old
+        pending = "";
+        log("iPhone picked up: play \"" + p + "\"");
+        return p;
+    }
+    public static java.util.List<String> lines(String body) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (String l : body.replace("\r", "").split("\n")) { l = l.trim(); if (!l.isEmpty() && !out.contains(l)) out.add(l); }
+        return out;
+    }
+    private String listJson(java.util.List<String> l) {
+        StringBuilder b = new StringBuilder("[");
+        synchronized (l) { for (String x : l) { if (b.length() > 1) b.append(','); b.append(q(x)); } }
+        return b.append(']').toString();
+    }
+    private String historyJson() {
+        StringBuilder b = new StringBuilder("[");
+        synchronized (history) { for (String[] x : history) { if (b.length() > 1) b.append(','); b.append("[").append(q(x[0])).append(',').append(q(x[1])).append("]"); } }
+        return b.append(']').toString();
+    }
     private final java.util.LinkedList<String> events = new java.util.LinkedList<String>();
 
     public void log(String msg) {
@@ -83,7 +126,10 @@ public final class Hub {
                 + ",\"lat\":" + lat + ",\"lon\":" + lon + ",\"speed\":" + speed + ",\"acc\":" + acc + ",\"heading\":" + heading
                 + ",\"locAge\":" + (locAt > 0 ? (now - locAt) : -1) + ",\"locSrc\":" + q(locSrc)
                 + ",\"ip\":" + q(ip) + ",\"airName\":" + q(airName) + ",\"ssid\":" + q(ssid) + ",\"airState\":" + airState
-                + ",\"hotspot\":" + (ip != null && ip.startsWith("172.20.10.")) + ",\"events\":" + eventsJson() + "}";
+                + ",\"hotspot\":" + (ip != null && ip.startsWith("172.20.10.")) + ",\"events\":" + eventsJson()
+                + ",\"playlists\":" + listJson(playlists) + ",\"playlistsAge\":" + (playlistsAt > 0 ? now - playlistsAt : -1)
+                + ",\"tracks\":" + listJson(tracks) + ",\"tracksOf\":" + q(tracksOf) + ",\"pending\":" + q(pending)
+                + ",\"lastAsked\":" + q(lastAsked) + ",\"history\":" + historyJson() + ",\"bootStart\":" + bootStart + "}";
     }
 
     /** Jumps to a position in the song (milliseconds). */

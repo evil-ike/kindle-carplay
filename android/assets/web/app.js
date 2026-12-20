@@ -8,7 +8,7 @@ function report(msg) { if (sent[msg]) return; sent[msg] = 1; fetch('/api/log?msg
 window.addEventListener('error', e => report('Script error: ' + e.message + ' (line ' + e.lineno + ')'));
 
 /* ---------- settings ---------- */
-const DEF = {h24:false, metric:false, voice:true, city:null, view:'home', lyrics:false};
+const DEF = {h24:false, metric:false, voice:true, city:null, view:'home', lyrics:false, panel:'art'};
 let S = DEF;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('dash.settings') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('dash.settings', JSON.stringify(S)); } catch (e) {} };
@@ -25,8 +25,10 @@ function show(v, dir) {
     s.classList.remove('from-left', 'from-right');
     if (on && dir && cur !== v) { void s.offsetWidth; s.classList.add(dir > 0 ? 'from-right' : 'from-left'); }
   });
-  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  document.querySelectorAll('#dots i').forEach(d => d.classList.toggle('on', d.dataset.v === v));
+  const hv = v === 'day' ? 'home' : v; // the Today screen lives under Home
+  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.view === hv));
+  document.querySelectorAll('#dots i').forEach(d => d.classList.toggle('on', d.dataset.v === hv));
+  if (v === 'day') paintCal(0);
   S.view = v; save();
   if (v === 'maps') { initMap(); setTimeout(() => map && map.invalidateSize(), 60); }
 }
@@ -34,6 +36,7 @@ document.querySelectorAll('.nav[data-view]').forEach(b => b.onclick = () => show
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go, 1));
 document.querySelectorAll('#dots i').forEach(d => d.onclick = () => show(d.dataset.v, VIEWS.indexOf(d.dataset.v) - VIEWS.indexOf(S.view)));
 $('navTile').onclick = () => { show('maps', 1); if (!route) setTimeout(() => $('placeQ').focus(), 100); };
+$('clockTile').onclick = () => show('day', 1);
 $('setBtn').onclick = () => openSheet(!$('settings').classList.contains('open'));
 
 /* swipe left/right between screens; pull down from the top for settings */
@@ -43,7 +46,8 @@ document.addEventListener('touchstart', e => {
   if (e.touches.length > 1 || $('settings').classList.contains('open') && !tg.closest('#grab')) { tch = null; return; }
   tch = {x: t.clientX, y: t.clientY, top: t.clientY < 40 || !!tg.closest('#grab'),
     // the map pans with a finger, so on Maps only swipes that start at the edge change screens
-    side: !tg.closest('input[type=range], #lyrics, #songs, .leaflet-container') || t.clientX - 88 < 36 || innerWidth - t.clientX < 36};
+    cal: !!tg.closest('#calTile'),
+    side: !tg.closest('input[type=range], #lyrics, #songs, #wxHours, .leaflet-container') || t.clientX - 88 < 36 || innerWidth - t.clientX < 36};
 }, {passive: true});
 document.addEventListener('touchmove', e => {
   if (!tch || !tch.top) return;
@@ -55,6 +59,11 @@ document.addEventListener('touchend', e => {
   if (!tch) return;
   const t = e.changedTouches[0], dx = t.clientX - tch.x, dy = t.clientY - tch.y, sh = $('settings');
   if (sh.classList.contains('drag')) { sh.classList.remove('drag'); sh.style.transform = ''; openSheet(sh.classList.contains('open') ? dy > -70 : dy > 70); tch = null; return; }
+  if (S.view === 'day') {
+    if (tch.cal && Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx)) paintCal(dy < 0 ? 1 : -1); // swipe up = next month
+    else if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) show('home', -1);
+    tch = null; return;
+  }
   if (tch.side && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) {
     const i = VIEWS.indexOf(S.view) + (dx < 0 ? 1 : -1);
     if (i >= 0 && i < VIEWS.length) show(VIEWS[i], dx < 0 ? 1 : -1);
@@ -70,19 +79,118 @@ $('grab').onclick = () => openSheet(false);
 
 window.goHome = () => { if ($('settings').classList.contains('open')) openSheet(false); else show('home', -1); };
 
+/* ---------- Today screen: calendar ---------- */
+let calM = null, calSel = null, wxData = null; // calM = first day of the month shown
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function paintCal(step) {
+  const now = new Date();
+  if (!calM || step === 0 && !calSel) calM = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (step) calM = new Date(calM.getFullYear(), calM.getMonth() + step, 1);
+  $('calTitle').textContent = calM.toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+  const wk = []; for (let i = 0; i < 7; i++) wk.push(new Date(2023, 0, 1 + i).toLocaleDateString(undefined, {weekday: 'short'}));
+  $('calWeek').innerHTML = wk.map(w => `<span>${esc(w)}</span>`).join('');
+  const start = new Date(calM); start.setDate(1 - calM.getDay());
+  const fc = {};
+  if (wxData) wxData.daily.time.forEach((t, i) => fc[t] = wxData.daily.weather_code[i]);
+  let h = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = ymd(d);
+    const cls = [d.getMonth() !== calM.getMonth() ? 'out' : '', d.getDay() % 6 === 0 ? 'wk' : '', k === ymd(now) ? 'today' : '', k === calSel ? 'sel' : ''].join(' ');
+    h += `<div class="${cls}" data-d="${k}">${d.getDate()}${fc[k] != null ? wxIcon(fc[k], true) : ''}</div>`;
+  }
+  const g = $('calGrid'); g.innerHTML = h;
+  g.classList.remove('next', 'prev'); if (step) { void g.offsetWidth; g.classList.add(step > 0 ? 'next' : 'prev'); }
+  g.querySelectorAll('[data-d]').forEach(c => c.onclick = () => { calSel = c.dataset.d; paintCal(0); paintWx(); });
+  paintCalInfo();
+}
+function paintCalInfo() {
+  const now = new Date(), k = calSel || ymd(now), d = new Date(k + 'T12:00');
+  const days = Math.round((d - new Date(ymd(now) + 'T12:00')) / 864e5);
+  const rel = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : days > 0 ? `In ${days} days` : `${-days} days ago`;
+  $('calInfo').textContent = d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'}) + ' · ' + rel;
+}
+$('calPrev').onclick = () => paintCal(-1);
+$('calNext').onclick = () => paintCal(1);
+$('calToday').onclick = () => { calSel = null; calM = null; paintCal(0); paintWx(); };
+
+/* ---------- Today screen: weather report ---------- */
+function paintWx() {
+  const j = wxData; if (!j) return;
+  const T = v => Math.round(v) + '°', ws = S.metric ? ' km/h' : ' mph';
+  const di = Math.max(0, j.daily.time.indexOf(calSel || j.daily.time[0]));
+  const isToday = di === 0, c = j.current, dl = j.daily;
+  const hm = t => new Date(t).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  if (isToday) {
+    $('wxBigIcon').innerHTML = wxIcon(c.weather_code, c.is_day !== 0);
+    $('wxBigTemp').textContent = T(c.temperature_2m);
+    $('wxBigDesc').textContent = `${WX[c.weather_code] || ''} · Feels like ${T(c.apparent_temperature)}`;
+  } else {
+    $('wxBigIcon').innerHTML = wxIcon(dl.weather_code[di], true);
+    $('wxBigTemp').textContent = T(dl.temperature_2m_max[di]);
+    $('wxBigDesc').textContent = `${WX[dl.weather_code[di]] || ''} · ${new Date(dl.time[di] + 'T12:00').toLocaleDateString(undefined, {weekday: 'long'})}`;
+  }
+  $('wxHiLo').innerHTML = `H ${T(dl.temperature_2m_max[di])}<br>L ${T(dl.temperature_2m_min[di])}<small>${esc(S.city ? S.city.name : '')}</small>`;
+  const stat = (k, v) => `<div><small>${k}</small>${v}</div>`;
+  $('wxStats').innerHTML = (isToday ? stat('Humidity', c.relative_humidity_2m + '%') + stat('Wind', Math.round(c.wind_speed_10m) + ws) : stat('Wind', Math.round(dl.wind_speed_10m_max[di]) + ws) + stat('Rain', dl.precipitation_sum[di] + (S.metric ? ' mm' : ' in')))
+    + stat('Rain chance', (dl.precipitation_probability_max[di] || 0) + '%') + stat('UV index', Math.round(dl.uv_index_max[di] || 0))
+    + stat('Sunrise', hm(dl.sunrise[di])) + stat('Sunset', hm(dl.sunset[di]));
+  // hourly: from now (today) or from 6 AM (another day), 12 hours
+  const h = j.hourly, nowH = Date.now() - 36e5;
+  let from = isToday ? h.time.findIndex(t => new Date(t).getTime() >= nowH) : h.time.indexOf(dl.time[di] + 'T06:00');
+  if (from < 0) from = 0;
+  let hh = '';
+  for (let i = from; i < Math.min(from + 12, h.time.length); i++) {
+    const t = new Date(h.time[i]), lab = isToday && i === from ? 'Now' : t.toLocaleTimeString(undefined, {hour: 'numeric'});
+    const p = h.precipitation_probability[i];
+    hh += `<div><small>${esc(lab)}</small>${wxIcon(h.weather_code[i], h.is_day[i] !== 0)}${T(h.temperature_2m[i])}<i>${p >= 20 ? p + '%' : ''}</i></div>`;
+  }
+  $('wxHours').innerHTML = hh || '<div style="flex:1;color:var(--mute)">No hourly data</div>';
+  $('wxHours').scrollLeft = 0;
+  const lo = Math.min(...dl.temperature_2m_min), hi = Math.max(...dl.temperature_2m_max), sp = Math.max(1, hi - lo);
+  $('wxWeek').innerHTML = dl.time.map((t, i) => {
+    const name = i === 0 ? 'Today' : new Date(t + 'T12:00').toLocaleDateString(undefined, {weekday: 'short'});
+    const p = dl.precipitation_probability_max[i];
+    return `<div class="${i === di ? 'sel' : ''}" data-d="${t}"><span>${esc(name)}</span>${wxIcon(dl.weather_code[i], true)}<span class="lo">${T(dl.temperature_2m_min[i])}</span><span class="bar"><b style="left:${(dl.temperature_2m_min[i] - lo) / sp * 100}%;right:${(hi - dl.temperature_2m_max[i]) / sp * 100}%"></b></span><span>${T(dl.temperature_2m_max[i])}</span></div>`;
+  }).join('');
+  $('wxWeek').querySelectorAll('[data-d]').forEach(r => r.onclick = () => { calSel = r.dataset.d === dl.time[0] ? null : r.dataset.d; calM = new Date(r.dataset.d + 'T12:00'); calM.setDate(1); paintCal(0); paintWx(); });
+}
+
+/* ---------- clock: rolling number wheels ---------- */
+function Wheel(el, vals) {
+  this.vals = vals; this.n = vals.length; this.i = -1;
+  el.innerHTML = '<div class="strip">' + vals.concat(vals).map(v => `<span>${v}</span>`).join('') + '</div>';
+  this.s = el.firstChild;
+  this.s.addEventListener('transitionend', () => { if (this.i >= this.n) { this.i -= this.n; this.go(false); } });
+}
+Wheel.prototype.go = function (anim) {
+  this.s.style.transition = anim ? '' : 'none';
+  this.s.style.setProperty('--i', this.i);
+  if (!anim) void this.s.offsetWidth;
+};
+Wheel.prototype.set = function (v) {
+  const k = this.vals.indexOf(v);
+  if (k < 0) return;
+  if (this.i < 0) { this.i = k; this.go(false); return; }
+  const base = this.i % this.n, steps = (k - base + this.n) % this.n;
+  if (!steps) return;
+  if (steps > 2) { this.i = k; this.go(false); return; } // big jump (settings change): no roll
+  this.i = base + steps; this.go(true);
+};
+let wH = null, wH24 = null;
+const wM1 = new Wheel($('wM1'), ['0','1','2','3','4','5']), wM2 = new Wheel($('wM2'), ['0','1','2','3','4','5','6','7','8','9']);
 /* ---------- clock ---------- */
 function tick() {
   const d = new Date();
   let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'), ap = '';
   if (!S.h24) { ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; }
-  const hh = String(h).padStart(2, '!'); // "!" is a blank digit in the segment font
-  const colon = d.getSeconds() % 2 ? ' ' : ':';
-  $('litTime').textContent = hh + colon + m;
-  $('ghostTime').textContent = '88:88';
+  if (!wH || wH24 !== S.h24) {
+    wH24 = S.h24;
+    wH = new Wheel($('wH'), S.h24 ? Array.from({length: 24}, (_, k) => String(k).padStart(2, '0')) : ['12','1','2','3','4','5','6','7','8','9','10','11']);
+  }
+  wH.set(S.h24 ? String(h).padStart(2, '0') : String(h)); wM1.set(m[0]); wM2.set(m[1]);
   $('ampm').textContent = ap;
   $('railTime').textContent = `${h}:${m}`;
-  const dt = (d.toLocaleDateString('en-US', {weekday: 'short'}) + ' ' + d.toLocaleDateString('en-US', {month: 'short'}) + ' ' + String(d.getDate()).padStart(2, '!')).toUpperCase();
-  $('litDate').textContent = dt; $('ghostDate').textContent = dt.replace(/[^ ]/g, '~');
+  $('bigDate').textContent = d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});
 }
 tick(); setInterval(tick, 1000);
 
@@ -108,18 +216,21 @@ async function loadWeather() {
   if (!S.city) return;
   const u = S.metric ? '' : '&temperature_unit=fahrenheit&wind_speed_unit=mph';
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.city.lat}&longitude=${S.city.lon}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4${u}`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.city.lat}&longitude=${S.city.lon}&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max&timezone=auto&forecast_days=7${u}${S.metric ? '' : '&precipitation_unit=inch'}`);
     const j = await r.json();
+    wxData = j; try { localStorage.setItem('dash.wxData', JSON.stringify(j)); } catch (e) {}
+    paintWx(); if (S.view === 'day') paintCal(0);
     $('wxTemp').textContent = Math.round(j.current.temperature_2m) + '°';
     $('wxIcon').innerHTML = wxIcon(j.current.weather_code, j.current.is_day !== 0);
     $('wxDesc').textContent = `${WX[j.current.weather_code] || ''} · ${S.city.name}`;
-    $('wxDays').innerHTML = j.daily.time.slice(1).map((t, i) => {
+    $('wxDays').innerHTML = j.daily.time.slice(1, 4).map((t, i) => {
       const day = new Date(t + 'T12:00').toLocaleDateString(undefined, {weekday:'short'});
       return `<div>${wxIcon(j.daily.weather_code[i+1], true)}<span>${esc(day)}</span><b>${Math.round(j.daily.temperature_2m_max[i+1])}° / ${Math.round(j.daily.temperature_2m_min[i+1])}°</b>${esc(WX[j.daily.weather_code[i+1]] || '')}</div>`;
     }).join('');
     localStorage.setItem('dash.wx', $('weather').innerHTML);
   } catch (e) {
     const c = localStorage.getItem('dash.wx'); if (c) $('weather').innerHTML = c;
+    try { wxData = wxData || JSON.parse(localStorage.getItem('dash.wxData')); paintWx(); } catch (e2) {}
   }
 }
 loadWeather(); setInterval(loadWeather, 20 * 60 * 1000);
@@ -156,7 +267,8 @@ document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
 });
 function paintIcons() { document.querySelectorAll('.ip').forEach(i => i.innerHTML = st.playing ? PAUSE : PLAY); }
 const ago = ms => ms < 0 ? 'never' : ms < 5000 ? 'just now' : ms < 60000 ? Math.round(ms / 1000) + ' s ago' : Math.round(ms / 60000) + ' min ago';
-let scrubbing = false, scrubAt = 0;
+let scrubbing = false, scrubAt = 0, bootSynced = false;
+$('optBoot').onchange = () => fetch('/api/pref?boot=' + ($('optBoot').checked ? 1 : 0)).catch(() => {});
 $('mSeek').addEventListener('input', () => {
   scrubbing = true; $('tCur').textContent = fmt($('mSeek').value / 1000 * st.dur);
   $('mSeek').style.setProperty('--p', $('mSeek').value / 10 + '%');
@@ -170,6 +282,8 @@ async function poll() {
   try { st = await (await fetch('/api/state')).json(); stAt = Date.now(); } catch (e) { return; }
   if (typeof loadLyrics === 'function' && st.title && (st.artist || '') + '|' + st.title !== lyr.key) { loadLyrics(); }
   else if (!st.title && lyr.key) { lyr = {key: ''}; paintLyrics(); }
+  if (typeof paintList === 'function') paintList();
+  if (!bootSynced) { bootSynced = true; $('optBoot').checked = st.bootStart; }
   const has = st.connected && (st.title || st.artist);
 
   $('music').classList.toggle('live', !!st.connected);
@@ -396,7 +510,9 @@ function guideStep(acc) {
 }
 
 /* ---------- lyrics (LRCLIB, free, no account) ---------- */
-let lyr = {key: ''}, lyrOn = !!S.lyrics, stAt = Date.now(), lastNow = -1;
+let lyr = {key: ''}, stAt = Date.now(), lastNow = -1;
+let panel = ['art','lyrics','playlists','queue'].includes(S.panel) ? S.panel : (S.lyrics ? 'lyrics' : 'art');
+let lyrOn = panel === 'lyrics';
 const LYR_DELAY = 1.0; // the tablet plays about a second behind the phone
 function parseLrc(t) {
   if (!t) return null;
@@ -425,8 +541,7 @@ async function loadLyrics() {
 }
 function paintLyrics() {
   const box = $('lyrics');
-  $('lyrBtn').classList.toggle('on', lyrOn);
-  $('art').classList.toggle('lyr', lyrOn); box.hidden = !lyrOn;
+  box.hidden = !lyrOn;
   if (!lyrOn) return;
   box.classList.toggle('plain', !lyr.lines && !!lyr.plain);
   const msg = t => `<p class="msg">${t}</p>`;
@@ -450,9 +565,47 @@ function tickLyrics() {
   const p = box.querySelector(`[data-i="${i}"]`);
   if (p) { p.classList.add('now'); box.scrollTop = p.offsetTop - box.clientHeight / 2 + p.offsetHeight / 2; }
 }
-$('lyrBtn').onclick = () => { lyrOn = !lyrOn; S.lyrics = lyrOn; save(); paintLyrics(); loadLyrics(); };
+function setPanel(p) {
+  panel = p; lyrOn = p === 'lyrics'; S.panel = p; save();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  $('art').classList.toggle('lyr', p !== 'art');
+  $('list').hidden = !(p === 'playlists' || p === 'queue');
+  paintLyrics(); if (lyrOn) loadLyrics(); paintList(true);
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setPanel(b.dataset.p));
+let listSig = '';
+function paintList(force) {
+  if (panel !== 'playlists' && panel !== 'queue') return;
+  const box = $('list');
+  const sig = panel + JSON.stringify([st.playlists, st.tracks, st.history, st.title, st.pending, st.lastAsked]);
+  if (!force && sig === listSig) return;
+  listSig = sig;
+  const msg = t => `<div class="msg">${t}</div>`;
+  if (panel === 'playlists') {
+    const pl = st.playlists || [];
+    if (!pl.length) { box.innerHTML = msg('Your Apple Music playlists show up here once the iPhone Shortcut sends them.<br>Tap one and the Shortcut starts it on your iPhone.'); return; }
+    box.innerHTML = `<h4>Playlists · tap to play on your iPhone</h4>` + pl.map(n => {
+      const tag = st.pending === n ? 'Waiting for the iPhone…' : st.lastAsked === n && st.tracksOf === n ? 'Playing' : '';
+      return `<button class="it${st.lastAsked === n ? ' now' : ''}" data-pl="${esc(n)}"><b>${esc(n)}</b><span class="tag">${tag}</span></button>`;
+    }).join('');
+    box.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { fetch('/api/play?playlist=' + encodeURIComponent(b.dataset.pl)).then(poll).catch(() => {}); });
+    return;
+  }
+  const tr = st.tracks || [], cur = (st.title || '').toLowerCase();
+  if (tr.length) {
+    let at = tr.findIndex(t => cur && t.toLowerCase().startsWith(cur));
+    box.innerHTML = `<h4>Up next${st.tracksOf ? ' from ' + esc(st.tracksOf) : ''}</h4>` + tr.map((t, i) =>
+      `<div class="it${i === at ? ' now' : at >= 0 && i < at ? ' past' : ''}"><b>${esc(t)}</b>${i === at ? '<span class="tag">Now</span>' : ''}</div>`).join('');
+    const now = box.querySelector('.now'); if (now) box.scrollTop = now.offsetTop - 60;
+    return;
+  }
+  const hi = st.history || [];
+  if (!hi.length) { box.innerHTML = msg('Songs you play show up here.<br>When you start a playlist from the Playlists tab, its next songs show here too.'); return; }
+  box.innerHTML = '<h4>Recently played</h4>' + hi.map((x, i) =>
+    `<div class="it${i === 0 && st.title === x[0] ? ' now' : ''}"><b>${esc(x[0])}<small>${esc(x[1])}</small></b>${i === 0 && st.title === x[0] ? '<span class="tag">Now</span>' : ''}</div>`).join('');
+}
 setInterval(tickLyrics, 250);
-paintLyrics();
+setPanel(panel);
 
 /* ---------- start ---------- */
 show(VIEWS.includes(S.view) && S.view !== 'maps' ? S.view : 'home');

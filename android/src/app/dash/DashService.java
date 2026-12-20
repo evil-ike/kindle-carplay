@@ -56,10 +56,27 @@ public class DashService extends Service {
     private LocationListener locL;
     private final Hub hub = Hub.I;
     private String advName; private int advPort; private String lastIp = "";
+    private String hotspotSsid = "";
+    /** When the tablet has no Wi-Fi, keep trying to rejoin the iPhone hotspot so it connects as soon as it's turned on. */
+    private final Runnable rejoin = new Runnable() { public void run() {
+        try {
+            if (hub.ip.isEmpty()) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (!wm.isWifiEnabled()) wm.setWifiEnabled(true);
+                boolean found = false;
+                if (!hotspotSsid.isEmpty() && wm.getConfiguredNetworks() != null)
+                    for (android.net.wifi.WifiConfiguration c : wm.getConfiguredNetworks())
+                        if (c.SSID != null && c.SSID.replace("\"", "").equals(hotspotSsid)) { wm.enableNetwork(c.networkId, false); found = true; }
+                wm.reconnect();
+                if (!found) wm.startScan();
+            }
+        } catch (Exception e) {}
+        main.postDelayed(this, 8000);
+    } };
     private final android.os.Handler main = new android.os.Handler();
     private final BroadcastReceiver netRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            main.removeCallbacks(netCheck); main.postDelayed(netCheck, 1500);
+            main.removeCallbacks(netCheck); main.removeCallbacks(rejoin); main.postDelayed(netCheck, 1500);
         }
     };
     private final Runnable netCheck = new Runnable() { public void run() {
@@ -68,6 +85,9 @@ public class DashService extends Service {
             lastIp = hub.ip;
             if (hub.ip.isEmpty()) hub.log("Wi-Fi disconnected");
             else {
+                if (hub.ip.startsWith("172.20.10.") && !hub.ssid.isEmpty() && !hub.ssid.equals(hotspotSsid)) {
+                    hotspotSsid = hub.ssid; getSharedPreferences("dash", MODE_PRIVATE).edit().putString("hotspotSsid", hotspotSsid).apply();
+                }
                 hub.log("On Wi-Fi " + (hub.ssid.isEmpty() ? "" : "\"" + hub.ssid + "\" ") + "as " + hub.ip
                         + (hub.ip.startsWith("172.20.10.") ? " (iPhone hotspot)" : ""));
                 if (advName != null) { unadvertise(); advertise(advName, advPort); } // announce again on the new network
@@ -96,6 +116,11 @@ public class DashService extends Service {
             public InputStream open(String p) throws IOException { return getAssets().open("web/" + p); }
         });
         try { web.start(WEB_PORT); } catch (IOException e) { Log.e(TAG, "web", e); }
+        final SharedPreferences prefs = sp;
+        hub.bootStart = sp.getBoolean("bootStart", true);
+        web.prefs = new Runnable() { public void run() { prefs.edit().putBoolean("bootStart", hub.bootStart).apply(); } };
+        hotspotSsid = sp.getString("hotspotSsid", "");
+        main.postDelayed(rejoin, 10000);
 
         raop = new Raop(hw, new TrackOut(), new Raop.Listener() {
             public void onClient(String ip, String dacpId, String ar, String name) {
@@ -104,7 +129,7 @@ public class DashService extends Service {
                 hub.dacpPort = 0; hub.dacpHost = null;
                 findRemote(dacpId);
             }
-            public void onMeta(String t, String ar, String al) { hub.title = t; hub.artist = ar; hub.album = al; }
+            public void onMeta(String t, String ar, String al) { hub.title = t; hub.artist = ar; hub.album = al; hub.songChanged(t, ar); }
             public void onArt(byte[] d, String mime) { hub.art = d; hub.artMime = mime; hub.artVer++; }
             public void onProgress(double p, double d) { hub.pos = p; hub.dur = d; hub.posAt = System.currentTimeMillis(); }
             public void onPlaying(boolean p) {
@@ -254,7 +279,7 @@ public class DashService extends Service {
     @Override public void onDestroy() {
         running = false;
         try { unregisterReceiver(netRx); } catch (Exception e) {}
-        main.removeCallbacks(netCheck);
+        main.removeCallbacks(netCheck); main.removeCallbacks(rejoin);
         unadvertise();
         stopDacp();
         if (raop != null) raop.stop();

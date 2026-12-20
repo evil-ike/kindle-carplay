@@ -31,8 +31,8 @@
   <!-- HOME -->
   <section id="home" class="view on">
     <div id="clockTile" class="tile">
-      <div id="bigTime"><span class="ghost" id="ghostTime">88:88</span><span class="lit" id="litTime">--:--</span><span id="ampm"></span></div>
-      <div id="bigDate"><span class="ghost" id="ghostDate"></span><span class="lit" id="litDate"></span></div>
+      <div id="bigTime"><div class="wheel hr" id="wH"></div><div class="colon"><i></i><i></i></div><div class="wheel" id="wM1"></div><div class="wheel" id="wM2"></div><span id="ampm"></span></div>
+      <div id="bigDate">&nbsp;</div>
       <div id="weather">
         <div id="wxNow"><span id="wxIcon"></span><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
         <div id="wxDays"></div>
@@ -65,9 +65,10 @@
 
   <!-- MUSIC -->
   <section id="music" class="view">
-    <div id="art" class="tile"><div id="lyrics" hidden></div><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
+    <div id="art" class="tile"><div id="lyrics" hidden></div><div id="list" hidden></div><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
     <div id="player" class="tile">
-      <div class="topRow"><div class="tileLabel" id="mSrc">Not connected</div><button class="btn ghost" id="lyrBtn">Lyrics</button></div>
+      <div class="topRow"><div class="tileLabel" id="mSrc">Not connected</div></div>
+      <div id="tabs"><button data-p="art">Art</button><button data-p="lyrics">Lyrics</button><button data-p="playlists">Playlists</button><button data-p="queue">Queue</button></div>
       <div class="npTitle big" id="mTitle">Nothing playing</div>
       <div class="npArtist" id="mArtist">&nbsp;</div>
       <div class="npArtist" id="mAlbum">&nbsp;</div>
@@ -88,6 +89,24 @@
           <li id="k3"><i></i><div><b>On the iPhone, AirPlay to <span class="airName">Dash</span></b><span>Control Center → hold the music tile → AirPlay icon</span></div></li>
         </ol>
       </div>
+    </div>
+  </section>
+
+  <!-- TODAY: calendar + weather report (tap the clock) -->
+  <section id="day" class="view">
+    <div id="calTile" class="tile">
+      <div id="calHead"><button class="cbtn" id="calPrev" aria-label="Previous month">&#8249;</button><h2 id="calTitle"></h2><button class="cbtn" id="calNext" aria-label="Next month">&#8250;</button></div>
+      <div id="calWeek"></div>
+      <div id="calGrid"></div>
+      <div id="calFoot"><span id="calInfo"></span><button class="btn ghost" id="calToday">Today</button></div>
+    </div>
+    <div id="wxTile" class="tile">
+      <div id="wxBig"><span id="wxBigIcon"></span><div><div id="wxBigTemp">--°</div><div id="wxBigDesc">Set your city in Settings for weather</div></div><div id="wxHiLo"></div></div>
+      <div id="wxStats"></div>
+      <div class="tileLabel">Next hours</div>
+      <div id="wxHours"></div>
+      <div class="tileLabel">7 days</div>
+      <div id="wxWeek"></div>
     </div>
   </section>
 
@@ -127,6 +146,7 @@
         <label class="tog"><input type="checkbox" id="opt24"> 24-hour clock</label>
         <label class="tog"><input type="checkbox" id="optMetric"> Metric (km, °C)</label>
         <label class="tog"><input type="checkbox" id="optVoice" checked> Spoken directions</label>
+        <label class="tog"><input type="checkbox" id="optBoot" checked> Open Dash when the tablet turns on</label>
       </div>
       <p class="muted">Map data © OpenStreetMap contributors, © CARTO. Search by Nominatim, routes by OSRM, weather by Open-Meteo.</p>
     </div>

@@ -12,6 +12,8 @@ public final class WebServer {
     public interface Assets { InputStream open(String path) throws IOException; }
 
     private final Assets assets;
+    /** Called after a preference changes so the app can save it. */
+    public volatile Runnable prefs;
     private ServerSocket server;
     private volatile boolean running;
 
@@ -80,7 +82,8 @@ public final class WebServer {
             int qi = target.indexOf('?');
             String path = qi >= 0 ? target.substring(0, qi) : target;
             Map<String, String> q = query(qi >= 0 ? target.substring(qi + 1) : null);
-            if (method.equals("POST") && body.length > 0) {
+            String raw = new String(body, "UTF-8");
+            if (method.equals("POST") && body.length > 0 && !path.equals("/api/playlists") && !path.equals("/api/tracks")) {
                 String b = new String(body, "UTF-8");
                 if (ctype.contains("json")) { // flat JSON: {"lat":1.2,"lon":3.4}
                     java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(\\w+)\"\\s*:\\s*\"?([^\",}]*)").matcher(b);
@@ -97,7 +100,7 @@ public final class WebServer {
                 double spd = num(q.get("speed"), -1);
                 if (spd >= 0 && "mph".equals(q.get("unit"))) spd /= 2.23694; else if (spd >= 0 && "kmh".equals(q.get("unit"))) spd /= 3.6;
                 h.setLocation(la, lo, spd, num(q.get("acc"), -1), num(q.get("heading"), -1), "phone");
-                send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
+                send(out, 200, "text/plain; charset=utf-8", h.takePending().getBytes("UTF-8"));
             } else if (path.equals("/api/log")) {
                 String m = q.containsKey("msg") ? q.get("msg") : new String(body, "UTF-8");
                 if (m.length() > 200) m = m.substring(0, 200);
@@ -108,6 +111,31 @@ public final class WebServer {
             } else if (path.equals("/api/art")) {
                 byte[] a = h.art;
                 if (a == null) send(out, 404, "text/plain", new byte[0]); else send(out, 200, h.artMime, a);
+            } else if (path.equals("/api/next")) { // the Shortcut asks: anything to play?
+                send(out, 200, "text/plain; charset=utf-8", h.takePending().getBytes("UTF-8"));
+            } else if (path.equals("/api/playlists")) { // the Shortcut sends playlist names, one per line
+                String txt = q.containsKey("list") ? q.get("list") : raw;
+                if (txt.startsWith("list=")) txt = URLDecoder.decode(txt.substring(5), "UTF-8");
+                java.util.List<String> names = Hub.lines(txt);
+                synchronized (h.playlists) { h.playlists.clear(); h.playlists.addAll(names); }
+                h.playlistsAt = System.currentTimeMillis();
+                h.log("Got " + names.size() + " playlists from the iPhone");
+                send(out, 200, "text/plain; charset=utf-8", h.takePending().getBytes("UTF-8"));
+            } else if (path.equals("/api/tracks")) { // the Shortcut sends a playlist's songs, one per line
+                String txt = q.containsKey("list") ? q.get("list") : raw;
+                if (txt.startsWith("list=")) txt = URLDecoder.decode(txt.substring(5), "UTF-8");
+                java.util.List<String> names = Hub.lines(txt);
+                synchronized (h.tracks) { h.tracks.clear(); h.tracks.addAll(names); }
+                h.tracksOf = q.containsKey("playlist") ? q.get("playlist") : h.lastAsked;
+                h.log("Got " + names.size() + " songs for the queue");
+                send(out, 200, "text/plain", "OK".getBytes("UTF-8"));
+            } else if (path.equals("/api/play")) { // tapped a playlist on the tablet
+                String n = q.get("playlist");
+                if (n != null && !n.isEmpty()) h.requestPlaylist(n);
+                send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
+            } else if (path.equals("/api/pref")) {
+                if (q.containsKey("boot")) { h.bootStart = "1".equals(q.get("boot")); if (prefs != null) prefs.run(); }
+                send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
             } else if (path.equals("/api/seek")) {
                 long ms = (long) num(q.get("ms"), -1);
                 if (ms >= 0) h.seek(ms);
