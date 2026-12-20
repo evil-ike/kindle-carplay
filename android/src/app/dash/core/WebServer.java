@@ -90,10 +90,18 @@ public final class WebServer {
             Hub h = Hub.I;
             if (path.equals("/loc") || path.equals("/api/loc")) {
                 double la = num(q.get("lat"), Double.NaN), lo = num(q.containsKey("lon") ? q.get("lon") : q.get("lng"), Double.NaN);
-                if (Double.isNaN(la) || Double.isNaN(lo) || (la == 0 && lo == 0)) { send(out, 400, "text/plain", "Missing lat and lon\n".getBytes("UTF-8")); return; }
+                if (Double.isNaN(la) || Double.isNaN(lo) || (la == 0 && lo == 0)) {
+                    h.log("Phone sent a location the app couldn't read: " + (target.length() > 120 ? target.substring(0, 120) : target));
+                    send(out, 400, "text/plain", "Missing lat and lon\n".getBytes("UTF-8")); return;
+                }
                 double spd = num(q.get("speed"), -1);
                 if (spd >= 0 && "mph".equals(q.get("unit"))) spd /= 2.23694; else if (spd >= 0 && "kmh".equals(q.get("unit"))) spd /= 3.6;
                 h.setLocation(la, lo, spd, num(q.get("acc"), -1), num(q.get("heading"), -1), "phone");
+                send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
+            } else if (path.equals("/api/log")) {
+                String m = q.containsKey("msg") ? q.get("msg") : new String(body, "UTF-8");
+                if (m.length() > 200) m = m.substring(0, 200);
+                if (!m.isEmpty()) h.log("Screen: " + m);
                 send(out, 200, "text/plain", "OK\n".getBytes("UTF-8"));
             } else if (path.equals("/api/state")) {
                 send(out, 200, "application/json", h.json().getBytes("UTF-8"));

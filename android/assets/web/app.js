@@ -1,9 +1,14 @@
 {
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- report problems to the app's log ---------- */
+const sent = {};
+function report(msg) { if (sent[msg]) return; sent[msg] = 1; fetch('/api/log?msg=' + encodeURIComponent(msg)).catch(() => {}); }
+window.addEventListener('error', e => report('Script error: ' + e.message + ' (line ' + e.lineno + ')'));
 
 /* ---------- settings ---------- */
-const DEF = {h24:false, metric:false, voice:true, city:null, view:'home'};
+const DEF = {h24:false, metric:false, voice:true, city:null, view:'home', lyrics:false};
 let S = DEF;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('dash.settings') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('dash.settings', JSON.stringify(S)); } catch (e) {} };
@@ -87,7 +92,9 @@ document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
 function paintIcons() { document.querySelectorAll('.ip').forEach(i => i.innerHTML = st.playing ? PAUSE : PLAY); }
 const ago = ms => ms < 0 ? 'never' : ms < 5000 ? 'just now' : ms < 60000 ? Math.round(ms / 1000) + ' s ago' : Math.round(ms / 60000) + ' min ago';
 async function poll() {
-  try { st = await (await fetch('/api/state')).json(); } catch (e) { return; }
+  try { st = await (await fetch('/api/state')).json(); stAt = Date.now(); } catch (e) { return; }
+  if (typeof loadLyrics === 'function' && st.title && (st.artist || '') + '|' + st.title !== lyr.key) { loadLyrics(); }
+  else if (!st.title && lyr.key) { lyr = {key: ''}; paintLyrics(); }
   const has = st.connected && (st.title || st.artist);
   $('phoneDot').classList.toggle('on', st.connected);
   $('music').classList.toggle('live', !!st.connected);
@@ -147,10 +154,21 @@ function initMap() {
   mapReady = true;
   const start = S.city ? [S.city.lat, S.city.lon] : [39.5, -98.35];
   map = L.map('map', {zoomControl: false, attributionControl: true}).setView(start, S.city ? 12 : 4);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  let loaded = 0, failed = 0, backup = false;
+  const tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
     maxZoom: 19, subdomains: 'abcd',
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'
   }).addTo(map);
+  tiles.on('tileload', () => { if (!loaded++) report(backup ? 'Map loaded (backup map)' : 'Map loaded'); });
+  tiles.on('tileerror', () => {
+    failed++;
+    if (failed === 1) report('Map pictures failed to load. Is the tablet online?');
+    if (!backup && failed >= 6 && !loaded) { // switch to the standard OpenStreetMap pictures
+      backup = true; failed = 0;
+      tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+      report('Switched to the backup map');
+    }
+  });
   map.on('dragstart', () => follow = false);
   if (lastLoc) onPos(lastLoc);
 }
@@ -192,7 +210,7 @@ $('searchForm').onsubmit = async e => {
       $('results').innerHTML = ''; $('placeQ').blur();
       navigateTo({lat: +r.lat, lon: +r.lon, name: r.name || r.display_name.split(', ')[0]});
     };
-  } catch (err) { $('results').innerHTML = '<li><span>No internet connection.</span></li>'; }
+  } catch (err) { $('results').innerHTML = '<li><span>Search failed. Check the tablet is online.</span></li>'; report('Place search failed: ' + err.message); }
 };
 
 /* routing (OSRM) */
@@ -202,7 +220,7 @@ async function navigateTo(d, reroute) {
     if (destMarker) destMarker.remove();
     destMarker = L.circleMarker([d.lat, d.lon], {radius: 10, color: '#fff', weight: 3, fillColor: '#ff6b4a', fillOpacity: 1}).addTo(map);
     map.setView([d.lat, d.lon], 15); follow = false;
-    gpsMsg('Directions start once the tablet knows where it is.');
+    gpsMsg('Directions start once the tablet knows where the car is. Run the location Shortcut on your iPhone.');
     return;
   }
   try {
@@ -219,7 +237,7 @@ async function navigateTo(d, reroute) {
     if (!reroute) { map.fitBounds(routeLine.getBounds(), {padding: [60, 60]}); follow = false; setTimeout(() => follow = true, 6000); say(`Starting route to ${d.name}. ${instr(route.steps[1] || route.steps[0])}`); }
     $('mapSearch').hidden = true; $('guide').hidden = false;
     guideStep(0);
-  } catch (e) { gpsMsg('Could not get directions. Check the internet connection.'); }
+  } catch (e) { gpsMsg('Could not get directions. Check the internet connection.'); report('Directions failed: ' + e.message); }
 }
 $('endNav').onclick = endNav;
 function endNav() {
@@ -298,6 +316,65 @@ function guideStep(acc) {
     if (offCount >= 3 && Date.now() - lastReroute > 20000) { lastReroute = Date.now(); offCount = 0; say('Rerouting'); navigateTo(dest, true); }
   }
 }
+
+/* ---------- lyrics (LRCLIB, free, no account) ---------- */
+let lyr = {key: ''}, lyrOn = !!S.lyrics, stAt = Date.now(), lastNow = -1;
+const LYR_DELAY = 1.0; // the tablet plays about a second behind the phone
+function parseLrc(t) {
+  if (!t) return null;
+  const out = [];
+  t.split('\n').forEach(l => {
+    const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
+    if (m) out.push({t: +m[1] * 60 + +m[2], s: m[3].trim()});
+  });
+  return out.length ? out : null;
+}
+async function getJson(u) { const r = await fetch(u); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+async function loadLyrics() {
+  const key = (st.artist || '') + '|' + (st.title || '');
+  if (!st.title || key === lyr.key) return;
+  lyr = {key, state: 'loading'}; paintLyrics();
+  const enc = encodeURIComponent;
+  let j = null, err = false;
+  try {
+    j = await getJson(`https://lrclib.net/api/get?artist_name=${enc(st.artist || '')}&track_name=${enc(st.title)}` + (st.album ? `&album_name=${enc(st.album)}` : '') + (st.dur > 0 ? `&duration=${Math.round(st.dur)}` : ''));
+    if (!j) { const a = await getJson(`https://lrclib.net/api/search?track_name=${enc(st.title)}&artist_name=${enc(st.artist || '')}`); j = a && (a.find(x => x.syncedLyrics) || a[0]) || null; }
+  } catch (e) { err = true; report('Lyrics service unreachable: ' + e.message); }
+  if (key !== lyr.key) return;
+  lyr.lines = j && parseLrc(j.syncedLyrics); lyr.plain = j && j.plainLyrics;
+  lyr.state = err ? 'error' : !j ? 'none' : j.instrumental ? 'instrumental' : (lyr.lines || lyr.plain) ? 'ok' : 'none';
+  lastNow = -1; paintLyrics();
+}
+function paintLyrics() {
+  const box = $('lyrics');
+  $('lyrBtn').classList.toggle('on', lyrOn);
+  $('art').classList.toggle('lyr', lyrOn); box.hidden = !lyrOn;
+  if (!lyrOn) return;
+  box.classList.toggle('plain', !lyr.lines && !!lyr.plain);
+  const msg = t => `<p class="msg">${t}</p>`;
+  if (!st.title) box.innerHTML = msg('Lyrics show here when a song is playing.');
+  else if (lyr.state === 'loading') box.innerHTML = msg('Finding lyrics…');
+  else if (lyr.state === 'error') box.innerHTML = msg('Couldn’t reach the lyrics service. Check the tablet is online.');
+  else if (lyr.state === 'instrumental') box.innerHTML = msg('Instrumental');
+  else if (lyr.state === 'none') box.innerHTML = msg('No lyrics found for this song.');
+  else if (lyr.lines) box.innerHTML = lyr.lines.map((l, i) => `<p data-i="${i}">${esc(l.s) || '♪'}</p>`).join('');
+  else box.innerHTML = lyr.plain.split('\n').map(l => `<p>${esc(l) || '&nbsp;'}</p>`).join('');
+  box.scrollTop = 0;
+}
+function tickLyrics() {
+  if (!lyrOn || !lyr.lines) return;
+  const t = st.pos + (st.playing ? (Date.now() - stAt) / 1000 : 0) - LYR_DELAY;
+  let i = -1;
+  for (let k = 0; k < lyr.lines.length; k++) { if (lyr.lines[k].t <= t) i = k; else break; }
+  if (i === lastNow) return;
+  const box = $('lyrics'), old = box.querySelector('.now'); if (old) old.classList.remove('now');
+  lastNow = i; if (i < 0) return;
+  const p = box.querySelector(`[data-i="${i}"]`);
+  if (p) { p.classList.add('now'); box.scrollTop = p.offsetTop - box.clientHeight / 2 + p.offsetHeight / 2; }
+}
+$('lyrBtn').onclick = () => { lyrOn = !lyrOn; S.lyrics = lyrOn; save(); paintLyrics(); loadLyrics(); };
+setInterval(tickLyrics, 250);
+paintLyrics();
 
 /* ---------- start ---------- */
 show(S.view === 'maps' ? 'home' : S.view);
