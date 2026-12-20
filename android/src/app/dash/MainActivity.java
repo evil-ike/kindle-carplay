@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100); // ignore the Fire's font-size setting so text fits its boxes
         s.setUserAgentString(s.getUserAgentString() + " DashCarApp/1.0");
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Object() {

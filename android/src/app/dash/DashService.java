@@ -40,6 +40,7 @@ import app.dash.core.WebServer;
 
 /** Keeps the AirPlay receiver, the local web server and location running while the app is open. */
 public class DashService extends Service {
+    private volatile long lastHeard;
     static final String TAG = "Dash";
     public static final int WEB_PORT = 8080;
     static boolean running;
@@ -131,7 +132,12 @@ public class DashService extends Service {
             }
             public void onMeta(String t, String ar, String al) { hub.title = t; hub.artist = ar; hub.album = al; hub.songChanged(t, ar); }
             public void onArt(byte[] d, String mime) { hub.art = d; hub.artMime = mime; hub.artVer++; }
-            public void onProgress(double p, double d) { hub.pos = p; hub.dur = d; hub.posAt = System.currentTimeMillis(); }
+            public void onProgress(double p, double d) {
+                hub.dur = d;
+                long now = System.currentTimeMillis();
+                if (now - lastHeard > 3000) { hub.pos = p; hub.posAt = now; } // the real speaker position wins when we have it
+            }
+            public void onPosition(double p) { lastHeard = hub.posAt = System.currentTimeMillis(); hub.pos = p; }
             public void onPlaying(boolean p) {
                 if (p == hub.playing) return;
                 long now = System.currentTimeMillis();
@@ -295,6 +301,7 @@ public class DashService extends Service {
     final class TrackOut implements Raop.AudioOut {
         private AudioTrack track;
         private float gain = 0.5f;
+        private long written;
         private final AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
             public void onAudioFocusChange(int f) {}
@@ -308,13 +315,18 @@ public class DashService extends Service {
             am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
             track.play();
         }
-        public void write(short[] pcm, int n) { AudioTrack t = track; if (t != null) t.write(pcm, 0, n * 2); }
+        public void write(short[] pcm, int n) { AudioTrack t = track; if (t != null) { t.write(pcm, 0, n * 2); written += n; } }
+        public long unplayed() {
+            AudioTrack t = track; if (t == null) return 0;
+            long u = written - (t.getPlaybackHeadPosition() & 0xffffffffL);
+            return u < 0 || u > 5 * 44100 ? 0 : u;
+        }
         public synchronized void setGain(float g) { gain = g; if (track != null) track.setStereoVolume(g, g); }
-        public synchronized void flush() { if (track != null) { track.pause(); track.flush(); track.play(); } }
+        public synchronized void flush() { if (track != null) { track.pause(); track.flush(); written = 0; track.play(); } }
         public synchronized void stop() {
             if (track == null) return;
             try { track.stop(); } catch (Exception e) {}
-            track.release(); track = null;
+            track.release(); track = null; written = 0;
             am.abandonAudioFocus(focus);
         }
     }

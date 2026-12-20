@@ -22,12 +22,14 @@ public final class Raop {
         void setGain(float g);
         void flush();
         void stop();
+        long unplayed(); // frames written but not heard yet
     }
     public interface Listener {
         void onClient(String ip, String dacpId, String activeRemote, String name);
         void onMeta(String title, String artist, String album);
         void onArt(byte[] data, String mime);
         void onProgress(double posSec, double durSec);
+        void onPosition(double posSec); // where the song really is at the speaker, every ~0.4 s
         void onPlaying(boolean playing);
         void onVolume(float gain);
         void onDisconnect();
@@ -220,6 +222,7 @@ public final class Raop {
         // jitter buffer
         final short[][] ring = new short[1024][];
         final int[] ringSeq = new int[1024];
+        final long[] ringTs = new long[1024];
         final Object lock = new Object();
         int nextSeq = -1, buffered = 0, lastRecv = -1;
         volatile long lastPacket = 0;
@@ -331,6 +334,7 @@ public final class Raop {
             if (type == 0x56) { off += 4; len -= 4; type = buf[off + 1] & 0x7f; } // resent packet
             if (type != 0x60 || len < 12) return;
             int seq = ((buf[off + 2] & 255) << 8) | (buf[off + 3] & 255);
+            long rtpTs = ((buf[off + 4] & 255L) << 24) | ((buf[off + 5] & 255) << 16) | ((buf[off + 6] & 255) << 8) | (buf[off + 7] & 255);
             int plen = len - 12;
             byte[] payload = new byte[plen];
             System.arraycopy(buf, off + 12, payload, 0, plen);
@@ -357,7 +361,7 @@ public final class Raop {
                 if (ahead >= 1024) { Arrays.fill(ring, null); buffered = 0; nextSeq = seq; lastRecv = -1; } // way ahead: resync
                 int i = seq & 1023;
                 if (ring[i] == null) buffered++;
-                ring[i] = frame; ringSeq[i] = seq;
+                ring[i] = frame; ringSeq[i] = seq; ringTs[i] = rtpTs;
                 // ask again for anything skipped since the newest packet we had
                 if (lastRecv >= 0) {
                     int gap = (seq - lastRecv - 1) & 0xffff;
@@ -380,10 +384,11 @@ public final class Raop {
             final int MAX_FILL = 600;     // ~4.8 s: drop to catch up if the clock drifts
             short[] silence = new short[FRAMES * 2];
             boolean started = false;
+            long lastTs = -1; int count = 0;
             out.start();
             try {
                 while (open) {
-                    short[] f = null;
+                    short[] f = null; long fTs = -1;
                     synchronized (lock) {
                         if (!started) {
                             while (open && buffered < START_FILL) {
@@ -402,16 +407,22 @@ public final class Raop {
                         }
                         while (buffered > MAX_FILL) { drop(); }
                         int i = nextSeq & 1023;
-                        if (ring[i] != null && ringSeq[i] == nextSeq) { f = ring[i]; ring[i] = null; buffered--; }
+                        if (ring[i] != null && ringSeq[i] == nextSeq) { f = ring[i]; fTs = ringTs[i]; ring[i] = null; buffered--; }
                         else {
                             // missing: wait briefly for a resend, then play silence in its place
                             lock.wait(30);
-                            if (ring[i] != null && ringSeq[i] == nextSeq) { f = ring[i]; ring[i] = null; buffered--; }
+                            if (ring[i] != null && ringSeq[i] == nextSeq) { f = ring[i]; fTs = ringTs[i]; ring[i] = null; buffered--; }
                         }
                         nextSeq = (nextSeq + 1) & 0xffff;
                     }
                     setPlaying(true);
                     out.write(f != null ? f : silence, f != null ? f.length / 2 : FRAMES);
+                    lastTs = fTs >= 0 ? fTs : lastTs >= 0 ? lastTs + FRAMES : -1;
+                    if (++count % 50 == 0 && lastTs >= 0 && progEnd != 0) {
+                        long heard = lastTs + FRAMES - out.unplayed();
+                        long d = (heard - progStart) & 0xffffffffL, len = (progEnd - progStart) & 0xffffffffL;
+                        if (d <= len + 44100) ls.onPosition(d / 44100.0);
+                    }
                 }
             } catch (InterruptedException e) {
             } finally { out.stop(); }

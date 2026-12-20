@@ -207,6 +207,7 @@ function wxIcon(code, day) {
   return `<svg class="wx" viewBox="0 0 24 24" fill="none" stroke-linecap="round">${g}</svg>`;
 }
 async function loadWeather() {
+  $('wxNow').classList.toggle('nocity', !S.city);
   if (!S.city) return;
   const u = S.metric ? '' : '&temperature_unit=fahrenheit&wind_speed_unit=mph';
   try {
@@ -315,8 +316,15 @@ $('mSeek').addEventListener('change', () => {
   fetch('/api/seek?ms=' + Math.round(sec * 1000)).catch(() => {});
   st.pos = sec; stAt = Date.now(); scrubbing = false; scrubAt = Date.now(); lastNow = -1;
 });
+function autoCity() { // no city set: use where the phone is
+  if (st.lat && st.locAge >= 0 && (!S.city || S.city.auto)) {
+    const far = !S.city || Math.abs(S.city.lat - st.lat) + Math.abs(S.city.lon - st.lon) > 0.25;
+    if (far) { S.city = {name: 'Near you', lat: +st.lat.toFixed(3), lon: +st.lon.toFixed(3), auto: true}; save(); loadWeather(); }
+  }
+}
 async function poll() {
   try { st = await (await fetch('/api/state')).json(); stAt = Date.now(); } catch (e) { return; }
+  autoCity();
   if (typeof loadLyrics === 'function' && st.title && (st.artist || '') + '|' + st.title !== lyr.key) { loadLyrics(); }
   else if (!st.title && lyr.key) { lyr = {key: ''}; paintLyrics(); }
   if (typeof paintList === 'function') paintList();
@@ -550,7 +558,7 @@ function guideStep(acc) {
 let lyr = {key: ''}, stAt = Date.now(), lastNow = -1;
 let panel = ['art','lyrics','playlists'].includes(S.panel) ? S.panel : (S.lyrics ? 'lyrics' : 'art');
 let lyrOn = panel === 'lyrics';
-const LYR_DELAY = 1.0; // the tablet plays about a second behind the phone
+const LYR_DELAY = 0.12; // the position now comes from the tablet's own speaker; this covers the sound chip's small lag
 function parseLrc(t) {
   if (!t) return null;
   const out = [];
@@ -576,9 +584,14 @@ async function loadLyrics() {
   lyr.state = err ? 'error' : !j ? 'none' : j.instrumental ? 'instrumental' : (lyr.lines || lyr.plain) ? 'ok' : 'none';
   lastNow = -1; paintLyrics();
 }
+function paintOff() { const o = S.lyrOff || 0; $('lyrOff').textContent = o ? (o > 0 ? 'Later ' : 'Earlier ') + Math.abs(o).toFixed(1) + 's' : 'Timing'; }
+function nudge(d) { S.lyrOff = Math.round(((S.lyrOff || 0) + d) * 10) / 10; save(); paintOff(); lastNow = -1; tickLyrics(); }
+$('lyrEarly').onclick = () => nudge(-0.3);
+$('lyrLate').onclick = () => nudge(0.3);
+paintOff();
 function paintLyrics() {
   const box = $('lyrics');
-  box.hidden = !lyrOn;
+  box.hidden = !lyrOn; $('lyrAdj').hidden = !(lyrOn && lyr.lines);
   if (!lyrOn) return;
   box.classList.toggle('plain', !lyr.lines && !!lyr.plain);
   const msg = t => `<p class="msg">${t}</p>`;
@@ -593,7 +606,7 @@ function paintLyrics() {
 }
 function tickLyrics() {
   if (!lyrOn || !lyr.lines) return;
-  const t = st.pos + (st.playing ? (Date.now() - stAt) / 1000 : 0) - LYR_DELAY;
+  const t = st.pos + (st.playing ? (Date.now() - stAt) / 1000 : 0) - LYR_DELAY - (S.lyrOff || 0);
   let i = -1;
   for (let k = 0; k < lyr.lines.length; k++) { if (lyr.lines[k].t <= t) i = k; else break; }
   if (i === lastNow) return;

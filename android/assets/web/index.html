@@ -36,7 +36,7 @@
         <div id="dateBox"><div id="dWeekday">&nbsp;</div><div id="dDate">&nbsp;</div><div id="dYear">&nbsp;</div></div>
       </div>
       <div id="weather">
-        <div id="wxNow"><span id="wxIcon"></span><span id="wxTemp">--°</span><span id="wxDesc">Set your city in Settings for weather</span></div>
+        <div id="wxNow"><span id="wxIcon"></span><span id="wxTemp">--°</span><span id="wxDesc">Weather shows once your iPhone sends its location, or set a city in Settings</span></div>
         <div id="wxSun"></div>
         <div id="fact"><div class="tileLabel" id="factHead">Today</div><p id="factText">&nbsp;</p></div>
       </div>
@@ -68,7 +68,7 @@
 
   <!-- MUSIC -->
   <section id="music" class="view">
-    <div id="art" class="tile"><div id="lyrics" hidden></div><div id="list" hidden></div><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
+    <div id="art" class="tile"><div id="lyrics" hidden></div><div id="lyrAdj" hidden><button id="lyrEarly" aria-label="Show lyrics earlier">&#8722;</button><span id="lyrOff">Timing</span><button id="lyrLate" aria-label="Show lyrics later">+</button></div><div id="list" hidden></div><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
     <div id="player" class="tile">
       <div class="topRow"><div class="tileLabel" id="mSrc">Not connected</div></div>
       <div id="tabs"><button data-p="art">Art</button><button data-p="lyrics">Lyrics</button><button data-p="playlists">Playlists</button></div>
@@ -104,7 +104,7 @@
       <div id="calFoot"><span id="calInfo"></span><button class="btn ghost" id="calToday">Today</button></div>
     </div>
     <div id="wxTile" class="tile">
-      <div id="wxBig"><span id="wxBigIcon"></span><div><div id="wxBigTemp">--°</div><div id="wxBigDesc">Set your city in Settings for weather</div></div><div id="wxHiLo"></div></div>
+      <div id="wxBig"><span id="wxBigIcon"></span><div><div id="wxBigTemp">--°</div><div id="wxBigDesc">Weather shows once your iPhone sends its location, or set a city in Settings</div></div><div id="wxHiLo"></div></div>
       <div id="wxStats"></div>
       <div class="tileLabel">Next hours</div>
       <div id="wxHours"></div>

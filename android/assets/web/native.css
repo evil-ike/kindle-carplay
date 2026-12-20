@@ -251,3 +251,11 @@ code{background:var(--tile2);padding:2px 6px;border-radius:6px;font-size:14px;ov
 #fact .tileLabel{color:#ffc93c;margin:0 0 3px}
 #factText{margin:0;font:500 16px/1.35 Barlow;color:#dfe6eb;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #npTile{cursor:pointer}
+
+/* lyric timing nudge */
+#art{position:relative}
+#lyrAdj{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;align-items:center;gap:4px;background:#0d1114e6;border-radius:12px;padding:4px}
+#lyrAdj[hidden]{display:none}
+#lyrAdj button{width:40px;height:36px;border-radius:9px;background:var(--tile2);font:600 22px Barlow;color:var(--ink)}
+#lyrAdj span{font:600 13px Barlow;color:var(--mute);min-width:62px;text-align:center}
+#wxNow.nocity #wxTemp,#wxNow.nocity #wxIcon{display:none}
